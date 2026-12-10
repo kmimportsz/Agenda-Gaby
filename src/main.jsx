@@ -10,38 +10,19 @@ import {Calendar,Daily,Header,Icon,Modal,StatStrip} from './components.jsx';
 import {Details,ImportAgenda,Reports,Rules} from './dialogs.jsx';
 import Availability from './availability.jsx';
 import {dayLabel,isDate,move,searchKey,sortRows,today,visibleRows} from './domain.js';
-import {db,useAgenda} from './store.js';
+import {loadAccess,useAgenda} from './store.js';
 
 const nowTime=()=>new Intl.DateTimeFormat('en-GB',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date());
-function Login() {
-  const [error,setError]=useState('');
-  const [busy,setBusy]=useState(false);
-  async function enter(event) {
-    event.preventDefault();
-    const values=new FormData(event.currentTarget);
-    setBusy(true);setError('');
-    try {
-      const account=values.get('account').trim().toLowerCase();
-      const email=account.includes('@')?account:account+'@agenda-gaby.example';
-      const {error}=await db.auth.signInWithPassword({email,password:values.get('password')});
-      if(error) setError('Não foi possível entrar. Confira os dados da sua conta autorizada.');
-    } catch {setError('Não foi possível acessar o serviço. Tente novamente.');}
-    finally{setBusy(false);}
-  }
+function PrivateLink() {
   return <main className="login"><section className="panel login-panel">
     <div className="lock-mark"><Icon name="lock" size={24}/></div>
-    <h2>Acesso privado</h2>
-    {db?<form onSubmit={enter}>
-      <label>Conta autorizada<input type="text" name="account" autoComplete="username" autoCapitalize="none" placeholder="Seu usuário" required/></label>
-      <label>Senha<input name="password" type="password" autoComplete="current-password" required/></label>
-      <button className="button primary" disabled={busy}>{busy?'Entrando…':'Entrar na agenda'}</button>
-      {error&&<p className="warning" role="alert">{error}</p>}
-    </form>:<p className="warning" role="status">O acesso será liberado após a configuração do banco de dados.</p>}
+    <h2>Link exclusivo</h2>
+    <p>Abra o link privado da Agenda Gaby para acessar sua agenda.</p>
   </section></main>;
 }
 
-function Agenda({session}) {
-  const [state,store]=useAgenda(session.user.id);
+function Agenda({access,closeAccess}) {
+  const [state,store]=useAgenda(access);
   const [day,setDay]=useState(today);
   const [month,setMonth]=useState(today);
   const [now,setNow]=useState(nowTime);
@@ -70,13 +51,13 @@ function Agenda({session}) {
   }
   function detail(id){setFocused(id);show('details');}
   async function logout() {
-    try {if(state.denied) await db.auth.signOut({scope:'local'}); else await store.logout();}
+    try {await store.logout();closeAccess();}
     catch(error){setNotice(error.message);}
   }
 
   if(state.denied||!state.ready&&!state.hasCache) return <main className="login"><section className="panel login-panel">
     <div className="lock-mark"><Icon name="lock"/></div><h2>{state.denied?'Acesso restrito':'Abrindo sua agenda'}</h2>
-    <p role="status">{state.denied?'Esta conta ainda não tem permissão para acessar a Agenda Gaby.':state.status}</p>
+    <p role="status">{state.denied?'Este link é inválido, expirou ou foi revogado.':state.status}</p>
     {!state.denied&&<button className="button secondary" onClick={()=>void store.sync()}>Tentar novamente</button>}
     <button className="button subtle" onClick={()=>void logout()}>Sair</button>
   </section></main>;
@@ -156,13 +137,15 @@ function Agenda({session}) {
   </main>;
 }
 function App() {
-  const [session,setSession]=useState(undefined);
+  const [access,setAccess]=useState(undefined);
   useEffect(()=>{
-    if(!db){setSession(null);return;}
-    const {data}=db.auth.onAuthStateChange((_event,value)=>setSession(value));
-    return()=>data.subscription.unsubscribe();
+    let active=true;
+    const load=()=>void loadAccess().then(value=>{if(active)setAccess(value);},()=>{if(active)setAccess(null);});
+    load();
+    window.addEventListener('hashchange',load);
+    return()=>{active=false;window.removeEventListener('hashchange',load);};
   },[]);
-  return <><Header/>{session===undefined?<main className="login"><p role="status">Carregando…</p></main>:session?<Agenda key={session.user.id} session={session}/>:<Login/>}</>;
+  return <><Header/>{access===undefined?<main className="login"><p role="status">Carregando…</p></main>:access?<Agenda key={access.id} access={access} closeAccess={()=>setAccess(null)}/>:<PrivateLink/>}</>;
 }
 createRoot(document.getElementById('root')).render(<App/>);
 if(import.meta.env.PROD&&'serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>{});

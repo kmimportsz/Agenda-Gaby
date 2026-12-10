@@ -1,9 +1,10 @@
 import {test,expect,devices} from '@playwright/test';
 import {readFile} from 'node:fs/promises';
+import {randomBytes} from 'node:crypto';
 import {unzipSync,strFromU8} from 'fflate';
 
 function database() {
-  const account='editor-'+crypto.randomUUID();
+  const account=randomBytes(32).toString('hex');
   const control='http://localhost:4178/__test/'+account;
   async function connect(context) {
     await context.addInitScript(()=>{
@@ -13,17 +14,14 @@ function database() {
       }});
     });
   }
-  return {account,connect,rows:async()=>await (await fetch(control)).json(),
+  return {account,connect,register:()=>fetch(control),revoke:()=>fetch(control,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({revoked:true})}),rows:async()=>await (await fetch(control)).json(),
     fail:async fail=>await fetch(control,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fail})})};
 }
 
 async function login(page,account) {
-  await page.goto('/');
-  await expect(page.getByRole('heading',{name:'Acesso privado'})).toBeVisible();
-  await expect(page.getByRole('button',{name:'Colar agenda'})).toHaveCount(0);
-  await page.getByLabel('Conta autorizada').fill(account);
-  await page.getByLabel('Senha').fill('senha somente de teste');
-  await page.getByRole('button',{name:'Entrar na agenda'}).click();
+  await page.goto('/#acesso='+account);
+  await expect(page.getByRole('button',{name:'Colar agenda'})).toBeVisible();
+  await expect.poll(()=>new URL(page.url()).hash).toBe('');
   await expect(page.getByText('Tudo salvo ✓')).toBeVisible();
 }
 async function add(page,name,time) {
@@ -37,6 +35,7 @@ async function add(page,name,time) {
 test('agenda, calendário, importação, conclusão, relatórios e arquivos',async({browser})=>{
   const db=database();
   const context=await browser.newContext();
+  await db.register();
   await db.connect(context);
   const page=await context.newPage();
   await login(page,db.account);
@@ -76,6 +75,7 @@ test('agenda, calendário, importação, conclusão, relatórios e arquivos',asy
 test('fila sobrevive a recarga e grava quando o banco retorna; iPhone e movimento reduzido',async({browser})=>{
   const db=database();
   const context=await browser.newContext({...devices['iPhone 13'],reducedMotion:'reduce'});
+  await db.register();
   await db.connect(context);
   const page=await context.newPage();
   await login(page,db.account);
@@ -107,6 +107,7 @@ test('duas sessões, segunda consulta bloqueia horário ocupado e falha do banco
   const db=database();
   const a=await browser.newContext();
   const b=await browser.newContext();
+  await db.register();
   await db.connect(a);await db.connect(b);
   const first=await a.newPage(), second=await b.newPage();
   await login(first,db.account);await login(second,db.account);
@@ -138,4 +139,28 @@ test('duas sessões, segunda consulta bloqueia horário ocupado e falha do banco
   expect(bytes.subarray(1,4).toString()).toBe('PNG');
   expect([bytes.readUInt32BE(16),bytes.readUInt32BE(20)]).toEqual([1080,1920]);
   await a.close();await b.close();
+});
+
+test('sem link ou com token inválido não há acesso e a revogação bloqueia uma sessão aberta',async({browser})=>{
+  const db=database();
+  await db.register();
+  const context=await browser.newContext();
+  const page=await context.newPage();
+  await page.goto('/');
+  await expect(page.getByRole('heading',{name:'Link exclusivo'})).toBeVisible();
+  await expect(page.locator('input')).toHaveCount(0);
+  await page.goto('/#acesso='+randomBytes(32).toString('hex'));
+  await expect(page.getByRole('heading',{name:'Acesso restrito'})).toBeVisible();
+  await login(page,db.account);
+  await add(page,'Agenda sincronizada','08:45');
+  const second=await browser.newContext();
+  const other=await second.newPage();
+  await login(other,db.account);
+  await expect(other.getByLabel('Nome do atendimento')).toHaveValue('Agenda sincronizada');
+  await db.revoke();
+  await expect(page.getByRole('heading',{name:'Acesso restrito'})).toBeVisible();
+  await expect(other.getByRole('heading',{name:'Acesso restrito'})).toBeVisible();
+  await expect(page.getByLabel('Nome do atendimento')).toHaveCount(0);
+  await context.close();
+  await second.close();
 });

@@ -23,25 +23,21 @@ createServer(async(req,res)=>{
       const body=chunks.length?JSON.parse(Buffer.concat(chunks)):{};
       if(path.startsWith('/__test/')) {
         const db=getDB(basename(path));
-        if(req.method==='POST')db.fail=!!body.fail;
+        if(req.method==='POST'&&'fail' in body)db.fail=!!body.fail;
+        if(req.method==='POST'&&'revoked' in body)db.revoked=!!body.revoked;
         return reply([...db.rows.values()]);
       }
-      if(path==='/auth/v1/token') {
-        const id=body.email.slice(0,body.email.indexOf('@'));
-        getDB(id);
-        return reply({access_token:'fake-'+id,token_type:'bearer',expires_in:3600,expires_at:Math.floor(Date.now()/1000)+3600,
-          refresh_token:'test',user:{id:'00000000-0000-4000-8000-000000000001',email:body.email,aud:'authenticated',role:'authenticated',app_metadata:{},user_metadata:{}}});
-      }
-      if(path==='/auth/v1/logout')return reply(null,204);
-      const db=dbs.get(req.headers.authorization?.slice('Bearer fake-'.length));
-      if(!db)return reply({message:'Acesso negado'},401);
+      const db=path.endsWith('/gaby_link')?dbs.get(body.token):null;
+      if(!db||db.revoked)return reply({code:'42501',message:'Acesso negado'},401);
+      const operation=body.operation;
+      Object.assign(body,body.payload);
       if(db.fail)return reply({message:'Banco indisponível'},503);
-      if(path.endsWith('/gaby_snapshot'))return reply({rows:[...db.rows.values()],rules:[...db.rules.values()],role:'admin'});
-      if(path.endsWith('/gaby_rule')) {
+      if(operation==='snapshot')return reply({rows:[...db.rows.values()],rules:[...db.rules.values()],role:'admin'});
+      if(operation==='rule') {
         if(body.remove)db.rules.delete(body.rule.id);else db.rules.set(body.rule.id,body.rule);
         return reply(null);
       }
-      if(path.endsWith('/gaby_write'))return reply(body.entries.map(({id,patch})=>{
+      if(operation==='write')return reply(body.entries.map(({id,patch})=>{
         if(body.import_mode&&[...db.rows.values()].some(row=>row.day===patch.day&&row.time===patch.time&&row.name===patch.name))return {id,state:'duplicate'};
         const previous=db.rows.get(id);
         const row={id,status:'pending',deleted_at:null,completed_at:null,...previous,...patch,version:(previous?.version||0)+1};
@@ -49,7 +45,7 @@ createServer(async(req,res)=>{
         db.rows.set(id,row);
         return {id,state:'saved'};
       }));
-      if(path.endsWith('/gaby_availability'))return reply(body.slots.map(slot=>({...slot,
+      if(operation==='availability')return reply(body.slots.map(slot=>({...slot,
         reason:[...db.rows.values()].some(r=>r.day===slot.day&&r.time===slot.time&&r.status!=='cancelled'&&!r.deleted_at)?'Horário ocupado':null})));
       return reply([]);
     }

@@ -2,7 +2,6 @@ import React,{useState} from 'react';
 import {Icon,StatStrip} from './components.jsx';
 import {groupBy,dateRange,dayLabel,importWarnings,isDate,isTime,parseAgenda,sortRows,statuses,visibleRows} from './domain.js';
 import {copy,excel,pdf,whatsapp} from './export.js';
-import {rpc} from './store.js';
 
 export function ImportAgenda({day,rows,store,close}) {
   const [text,setText]=useState('');
@@ -106,7 +105,7 @@ export function Details({row,store,close,select}) {
   const [error,setError]=useState('');
   if (!row) return null;
   async function load() {
-    try{setHistory(await rpc('history',{appointment_id:row.id}));}catch(error){setError(error.message);}
+    try{setHistory(await store.history(row.id));}catch(error){setError(error.message);}
   }
   function change(patch) {
     if(store.update(row.id,patch)) close();

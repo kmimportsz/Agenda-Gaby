@@ -26,33 +26,26 @@ npm run build
 
 Os testes funcionais apontam para uma API simulada em um servidor local e usam somente dados fictícios. A suíte SQL cria e descarta um PostgreSQL isolado. Para testes manuais integrados, aponte as variáveis do `.env.local` para um projeto de teste. A configuração padrão usa o KmIA. Nunca cadastre dados de teste no banco de produção.
 
-## Banco e acesso
+## Banco e acesso pelo link
 
-A infraestrutura usa Supabase Auth e PostgreSQL no projeto **KmIA**. As tabelas ficam no esquema `agenda_gaby`. O navegador faz chamadas autenticadas às funções `public.gaby_*`. O acesso a cada função depende da lista privada de membros. O arquivo `src/backend-config.js` contém somente a URL e a chave publicável do Data API. Em outro ambiente, defina `VITE_SUPABASE_URL` e `VITE_SUPABASE_KEY`. Chaves secretas, senhas e conexões administrativas ficam no ambiente seguro.
+Abra o endereço exclusivo que contém `#acesso=...`. A agenda valida o token no Supabase e abre sem formulário. O navegador retira o fragmento da barra de endereços após lê-lo e mantém o acesso neste dispositivo depois da validação. Em outro dispositivo, abra o mesmo link exclusivo. Use **Sair** para limpar o acesso e a cópia local deste navegador depois de sincronizar.
 
-1. Aplique as migrações de `supabase/migrations` em ordem. O backup automático requer `pg_cron`.
-2. No painel **Authentication → Users**, identifique uma conta autorizada ou crie uma conta individual com senha forte e confirmação administrativa. Para login por nome de usuário, cadastre o identificador interno no formato `usuario@agenda-gaby.example` e informe apenas `usuario` à pessoa. Contas existentes com e-mail também podem entrar com o identificador completo.
-3. Conceda acesso com o UUID da conta. Use `admin` para quem administra bloqueios e `editor` para as demais pessoas autorizadas.
+O projeto **KmIA** usa o esquema privado `agenda_gaby`. A API exige o token para cada operação e mantém as tabelas protegidas por RLS e permissões SQL. O repositório contém a chave publicável do Data API. Em um ambiente de teste, defina `VITE_SUPABASE_URL` e `VITE_SUPABASE_KEY`.
 
-```sql
-insert into agenda_gaby.members (user_id, role)
-values ('<UUID da conta no Supabase Auth>'::uuid, 'admin');
-```
-
-O app não oferece cadastro público. Uma sessão válida de outro produto no KmIA continua sem acesso até receber permissão explícita. Revogue o acesso removendo a linha correspondente de `agenda_gaby.members` e encerre a sessão nos dispositivos sob seu controle. No mesmo dispositivo, saia pelo menu da agenda para limpar a cópia local após sincronizar.
+Aplique as migrações em ordem e siga o [procedimento para emitir, revogar ou trocar um link](docs/banco.md#links-privados). Mantenha o link completo em local privado, pois ele concede a permissão correspondente a quem o abre.
 
 ## Publicação no GitHub Pages
 
 1. No repositório, abra [Settings → Pages](https://github.com/kmimportsz/Agenda-Gaby/settings/pages).
 2. Em **Build and deployment → Source**, selecione **GitHub Actions**.
 3. Em [Actions → Agenda Gaby](https://github.com/kmimportsz/Agenda-Gaby/actions/workflows/pages.yml), selecione **Run workflow → main → Run workflow**. O job de publicação informa a URL após passar nos testes.
-4. Abra a URL em uma janela privada e confirme que a tela pede autenticação. Entre com uma conta autorizada para confirmar a conexão ao banco.
+4. Abra a URL base em uma janela privada e confirme que a agenda só abre ao usar um link exclusivo válido.
 
 Para publicar atualizações, mantenha as migrações compatíveis com o frontend anterior, teste em banco isolado, aplique a migração aditiva e publique o commit em `main`. A interface usa caminhos relativos para funcionar sob `/Agenda-Gaby/`. Se a política da conta realmente impedir o Pages, o mesmo `dist/` é compatível com Cloudflare Pages com comando `npm run build` e diretório de saída `dist`.
 
 ## Uso no iPhone
 
-Abra a URL publicada no Safari, toque em **Compartilhar → Adicionar à Tela de Início → Adicionar**. Abra o ícone e entre com sua conta. Após o primeiro carregamento conectado, a PWA pode abrir a agenda da sessão armazenada e preservar edições pendentes. A divulgação de disponibilidade exige conexão e sincronização.
+Abra o link exclusivo no Safari e toque em **Compartilhar → Adicionar à Tela de Início → Adicionar**. Se o iPhone abrir a PWA com armazenamento separado, abra o link exclusivo nesse contexto para autorizar o acesso. Após o primeiro carregamento conectado, a PWA pode abrir a agenda da sessão armazenada e preservar edições pendentes. A divulgação de disponibilidade exige conexão e sincronização.
 
 ## Operação e recuperação
 

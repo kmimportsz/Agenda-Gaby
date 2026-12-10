@@ -20,3 +20,8 @@ A validação usou um PostgreSQL 17 isolado, Chromium e WebKit com API simulada 
 As correções encontradas em teste incluíram a recuperação do contexto após uma data inválida, a leitura offline de assets precacheados e a substituição da dependência de gravação de Excel.
 
 A execução em dispositivo físico continua pendente para Safari do iPhone, instalação pelo menu Compartilhar e abertura do aplicativo WhatsApp. Os testes de concorrência exercitam PostgreSQL com dois usuários fictícios e Chromium e WebKit com API simulada. O projeto KmIA contém apenas a estrutura de produção e o backup inicial, sem agendamentos de teste. A primeira execução automática diária deve ser confirmada após o horário agendado.
+
+
+## Acesso por link exclusivo
+
+A suíte PostgreSQL verifica bloqueio sem token, com token inválido, expirado ou revogado, acesso direto negado às tabelas de dados e credenciais, permissões de administração, gravação, histórico, disponibilidade e consulta por um segundo link. A suíte de navegador verifica abertura sem formulário, remoção do token da barra de endereços, persistência após recarga, recuperação offline, sincronização entre duas sessões e revogação durante o uso. As suítes usam dados fictícios em ambientes isolados.

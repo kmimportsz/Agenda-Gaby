@@ -5,22 +5,35 @@ import {publicBackend} from './backend-config.js';
 
 const url = import.meta.env.VITE_SUPABASE_URL || publicBackend.url;
 const key = import.meta.env.VITE_SUPABASE_KEY || publicBackend.key;
-export const db = url && key ? createClient(url,key,{auth:{storageKey:'agenda-gaby-auth'}}) : null;
-export async function rpc(name,args) {
-  const {data,error} = await db.rpc('gaby_'+name,args).abortSignal(AbortSignal.timeout(12000));
-  if (error) throw error;
-  return data;
+const db = createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+const accessKey = 'agenda-gaby-private-link';
+
+export async function loadAccess() {
+  const fragment=new URLSearchParams(location.hash.slice(1));
+  const incoming=fragment.get('acesso');
+  if (incoming!==null) history.replaceState(history.state,'',location.pathname+location.search);
+  const token=incoming??localStorage.getItem(accessKey);
+  if (!token||!/^[0-9a-f]{64}$/.test(token)) return null;
+  const bytes=Uint8Array.from(token.match(/../g),byte=>parseInt(byte,16));
+  const digest=await crypto.subtle.digest('SHA-256',bytes);
+  const id=Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
+  return {token,id};
 }
 
-export function useAgenda(user) {
-  const [store] = useState(()=>createAgenda(user));
+export function useAgenda(access) {
+  const [store] = useState(()=>createAgenda(access));
   const [state,setState] = useState(store.state);
   useEffect(()=>store.start(setState),[store]);
   return [state,store];
 }
 
-function createAgenda(user) {
-  const prefix = 'agenda-gaby:'+user+':';
+function createAgenda({token,id}) {
+  async function rpc(operation,payload={}) {
+    const {data,error}=await db.rpc('gaby_link',{token,operation,payload}).abortSignal(AbortSignal.timeout(12000));
+    if (error) throw error;
+    return data;
+  }
+  const prefix = 'agenda-gaby:link:'+id+':';
   const cacheKey = prefix+'cache';
   const queuePrefix = prefix+'op:';
   let snapshot = JSON.parse(localStorage.getItem(cacheKey)||'null');
@@ -99,12 +112,15 @@ function createAgenda(user) {
     const request=++lastRefresh;
     const result=await rpc('snapshot');
     if (request!==lastRefresh) return;
+    if (!running) return;
+    localStorage.setItem(accessKey,token);
     snapshot=result;
     ready=true;
     localStorage.setItem(cacheKey,JSON.stringify(result));
   }
   function fail(error) {
-    if (error?.code==='42501') { snapshot=null;denied=true;localStorage.removeItem(cacheKey); }
+    if (error?.code==='42501') { snapshot=null;denied=true;localStorage.removeItem(cacheKey);
+      if(localStorage.getItem(accessKey)===token) localStorage.removeItem(accessKey); }
     status=navigator.onLine?'Falha ao salvar ou sincronizar':'Sem conexão';
   }
   async function sync() {
@@ -141,6 +157,9 @@ function createAgenda(user) {
     finally {busy=false;emit();}
   }
   function onStorage(event) {
+    if (event.key===accessKey&&event.oldValue===token&&!event.newValue) {
+      running=false;denied=true;snapshot=null;emit();return;
+    }
     if (event.key===cacheKey) {snapshot=JSON.parse(event.newValue||'null');emit();}
     if (event.key?.startsWith(queuePrefix)) {emit();schedule(800);}
   }
@@ -179,10 +198,11 @@ function createAgenda(user) {
     emit();
   }
   async function logout() {
-    if (pending()) throw new Error('Aguarde a sincronização ou resolva as alterações pendentes antes de sair.');
+    if (!denied&&pending()) throw new Error('Aguarde a sincronização ou resolva as alterações pendentes antes de sair.');
+    running=false;
     localStorage.removeItem(cacheKey);
-    await db.auth.signOut({scope:'local'});
+    if(localStorage.getItem(accessKey)===token) localStorage.removeItem(accessKey);
   }
-  return {state,start,update,sync,resolve,rule,check,logout,undo:forgetUndo,
+  return {state,start,update,sync,resolve,rule,check,logout,history:appointment_id=>rpc('history',{appointment_id}),undo:forgetUndo,
     importRows:rows=>enqueue(rows.map(({id,day,time,name})=>({id,base:{},patch:{day,time,name}})),true)};
 }

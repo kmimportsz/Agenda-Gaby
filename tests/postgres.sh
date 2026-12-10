@@ -20,4 +20,6 @@ docker exec -i "$container" psql -U postgres -q -v ON_ERROR_STOP=1 < "$(find sup
   sed '/^create extension if not exists pg_cron;$/,$d' supabase/migrations/*_agenda_daily_backups.sql
   printf 'commit;\n'
 } | docker exec -i "$container" psql -U postgres -q -v ON_ERROR_STOP=1
+docker exec -i "$container" psql -U postgres -q -v ON_ERROR_STOP=1 < supabase/migrations/*_agenda_private_link.sql
 node tests/postgres.mjs "$container"
+docker exec -i "$container" psql -U postgres -q -v ON_ERROR_STOP=1 < tests/private-link.sql
