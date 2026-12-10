@@ -12,7 +12,10 @@ function database() {
     expires_at:Math.floor(Date.now()/1000)+3600,refresh_token:'test'};
   async function connect(context) {
     await context.addInitScript(()=>{
-      Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.copiedText=text;}}});
+      Object.defineProperty(navigator,'clipboard',{value:{
+        writeText:async text=>{window.copiedText=text;},
+        write:async ([item])=>{window.copiedText=await (await item.getType('text/plain')).text();},
+      }});
     });
     await context.route('https://vpqgdqijdxfymuznfksn.supabase.co/**',async route=>{
       const req=route.request();

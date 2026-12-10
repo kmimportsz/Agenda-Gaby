@@ -69,19 +69,33 @@ export default function Availability({day,rows,rules,store,pending}) {
   function publish(action) {
     if (!selected.length||!confirmed||!safePhrases) return;
     void withCheck(async()=>{
-      const result=await store.check(selected,duration,interval);
-      if (!alive.current) return;
-      const invalid=result.filter(s=>s.reason);
-      if(invalid.length) {
+      let validationError;
+      const validation=store.check(selected,duration,interval).then(result=>{
+        if (!alive.current) return null;
+        const invalid=result.filter(s=>s.reason);
+        if (!invalid.length) return renderMessage(result);
         const reasons=invalid.map(s=>dayLabel(s.day)+' às '+clock(s.time)+' · '+s.reason);
         const rejected=new Set(invalid.map(slotKey));
         setSelected(previous=>previous.filter(s=>!rejected.has(slotKey(s))));
         setConfirmed(false);
         setMessage((invalid.some(s=>s.reason==='Horário ocupado')?'Este horário acabou de ser ocupado. Atualizamos sua disponibilidade automaticamente. ':'Disponibilidade atualizada. ')+reasons.join('; '));
-        return;
+        return null;
+      }).catch(error=>{validationError=error;return null;});
+      if (action===copy && window.ClipboardItem && navigator.clipboard?.write) {
+        // Safari requires starting the clipboard write inside the click. The data is
+        // resolved only if the fresh database check accepts every selected slot.
+        const content=validation.then(result=>{
+          if (result===null) throw new Error('Disponibilidade não confirmada.');
+          return new Blob([result],{type:'text/plain'});
+        });
+        try {await navigator.clipboard.write([new ClipboardItem({'text/plain':content})]);}
+        catch(error) {if (await validation!==null) throw error;}
+      } else {
+        const result=await validation;
+        if (result!==null) await action(result);
       }
-      await action(renderMessage(result));
-      if (alive.current) setMessage('Mensagem validada no banco.');
+      if (validationError) throw validationError;
+      if (alive.current&&await validation!==null) setMessage('Mensagem validada no banco.');
     });
   }
   return <>
