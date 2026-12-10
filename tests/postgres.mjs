@@ -1,0 +1,116 @@
+import {promisify} from 'node:util';
+import {execFile as execFileCallback} from 'node:child_process';
+import assert from 'node:assert/strict';
+import {performance} from 'node:perf_hooks';
+import {mixed} from './domain.test.js';
+import {parseAgenda} from '../src/domain.js';
+
+const execFile=promisify(execFileCallback);
+const container=process.argv[2];
+const admin='00000000-0000-4000-8000-000000000001';
+const editor='00000000-0000-4000-8000-000000000002';
+const outsider='00000000-0000-4000-8000-000000000003';
+const json=value=>"'"+JSON.stringify(value).replaceAll("'","''")+"'::jsonb";
+async function sql(text, actor) {
+  const statement=(actor?`set role authenticated; set request.jwt.claim.sub='${actor}';`:'')+text;
+  const {stdout}=await execFile('docker',['exec',container,'psql','-U','postgres','-qAt','-v','ON_ERROR_STOP=1','-c',statement],{maxBuffer:16*1024*1024});
+  return stdout.trim();
+}
+const rpc=async(name,args='',actor=admin)=>JSON.parse(await sql('select public.gaby_'+name+'('+args+');',actor));
+const write=(entries,{actor=admin,imported=false,id=crypto.randomUUID()}={})=>rpc('write',`'${id}',${json(entries)},${imported}`,actor);
+const get=async id=>(await rpc('snapshot')).rows.find(row=>row.id===id);
+const create=(day,time,name)=>({id:crypto.randomUUID(),base:{},patch:{day,time,name}});
+const check=(slots,duration=0,gap=0)=>rpc('availability',`${json(slots)},${duration},${gap}`);
+const source=parseAgenda(mixed,'2026-12-01').records;
+const importEntries=rows=>rows.map(r=>create(r.day,r.time,r.name));
+await sql(`insert into auth.users values ('${admin}'),('${editor}'),('${outsider}'); insert into agenda_gaby.members values ('${admin}','admin'),('${editor}','editor');`);
+await assert.rejects(sql('set role anon; select public.gaby_snapshot();'),/permission denied/);
+await assert.rejects(rpc('snapshot','',outsider),/não autorizado/);
+await assert.rejects(sql('select * from agenda_gaby.rows',editor),/permission denied/);
+await assert.rejects(sql("select public.gaby_rule('{}')",editor),/não autorizado/);
+console.log('Acesso anônimo, usuário externo e acesso direto bloqueados; permissões individuais verificadas.');
+
+const inserted=importEntries(source);
+assert.equal((await write(inserted,{imported:true})).filter(r=>r.state==='saved').length,12);
+for(let i=0;i<3;i++) assert.equal((await write(importEntries(source),{imported:true,actor:editor})).filter(r=>r.state==='duplicate').length,12);
+const sample=inserted[0].id;
+const base=await get(sample);
+assert.equal((await write([{id:sample,base,patch:{status:'done'}}]))[0].state,'saved');
+const completed=await get(sample);
+assert.ok(completed.completed_at);
+await write(importEntries(source),{imported:true});
+assert.deepEqual(await get(sample),completed);
+const counts=(await rpc('snapshot')).rows.reduce((result,row)=>({...result,[row.day]:(result[row.day]||0)+1}),{});
+assert.deepEqual(Object.values(counts),[2,2,2,2,2,2]);
+await write([{id:sample,base:completed,patch:{status:'pending'}}]);
+assert.equal((await get(sample)).completed_at,null);
+console.log('12 registros em seis datas; três reimportações sem duplicatas e outra preservando conclusão.');
+
+const day='2098-12-12';
+for(const [offset,time] of [[12,'14:30'],[13,'17:45'],[14,'02:30']]) {
+  const selected={day:`2098-12-${offset}`,time};
+  assert.equal((await check([selected]))[0].reason,null);
+  const newRow=create(selected.day,time,'Cliente fictício');
+  const firstPayload=await write([newRow],{actor:editor,id:newRow.id});
+  assert.equal(firstPayload[0].state,'saved');
+  assert.deepEqual(await write([newRow],{actor:editor,id:newRow.id}),firstPayload);
+  assert.equal((await check([selected]))[0].reason,'Horário ocupado');
+  const row=await get(newRow.id);
+  await write([{id:newRow.id,base:row,patch:{status:'cancelled'}}],{actor:editor});
+  assert.equal((await check([selected]))[0].reason,null);
+}
+const appointment=create(day,'10:00','Cliente concorrência');
+await write([appointment]);
+const [overlap,after,nearResult]=await check([{day,time:'09:15'},{day,time:'11:00'},{day:'2098-12-13',time:'06:30'}],50,10);
+assert.equal(overlap.reason,'Horário ocupado');
+assert.equal(after.reason,null);
+assert.equal(nearResult.reason,null);
+const stale=await get(appointment.id);
+const change=(base,patch,actor=admin)=>write([{id:appointment.id,base,patch}],{actor});
+assert.equal((await change(stale,{name:'Primeira edição'},editor))[0].state,'saved');
+assert.equal((await change(stale,{name:'Edição antiga'}))[0].state,'conflict');
+assert.equal((await change(stale,{time:'11:59'}))[0].state,'saved');
+assert.equal((await get(appointment.id)).name,'Primeira edição');
+assert.equal((await check([{day,time:'10:00'},{day,time:'11:59'}]))[0].reason,null);
+assert.equal((await check([{day,time:'11:59'}]))[0].reason,'Horário ocupado');
+console.log('Três corridas em sessões separadas, idempotência, remarcação e cancelamento; edição obsoleta detectada e edição em campo independente preservada.');
+
+const addRule=(rule,remove=false,actor=admin)=>sql(`select public.gaby_rule(${json(rule)},${remove});`,actor);
+const blocked={id:crypto.randomUUID(),kind:'blocked',first_day:day,last_day:day,start_time:'03:15',end_time:'04:30'};
+await addRule(blocked);
+assert.equal((await check([{day,time:'04:00'}]))[0].reason,'Horário bloqueado');
+assert.equal((await check([{day,time:'03:00'}],30))[0].reason,'Horário bloqueado');
+assert.equal((await write([create(day,'04:00','Cliente teste')]))[0].state,'conflict');
+const closed={id:crypto.randomUUID(),kind:'closed',first_day:day,last_day:day};
+await addRule(closed);
+assert.equal((await check([{day,time:'00:05'}]))[0].reason,'Agenda fechada');
+assert.equal((await write([create(day,'05:00','Nova inclusão')],{imported:true}))[0].state,'conflict');
+assert.equal((await change(await get(appointment.id),{status:'done'}))[0].state,'saved');
+assert.ok((await get(appointment.id)).completed_at);
+await addRule(closed,true);
+assert.equal((await check([{day,time:'05:00'}]))[0].reason,null);
+const beforeTrash=await get(appointment.id);
+await change(beforeTrash,{deleted_at:new Date().toISOString()});
+assert.ok((await get(appointment.id)).deleted_at);
+await change(await get(appointment.id),{deleted_at:null});
+assert.equal((await get(appointment.id)).deleted_at,null);
+assert.ok((await rpc('history',`'${appointment.id}'`)).length>=5);
+console.log('Sobreposições, bloqueio manual, fechamento, reabertura, histórico e recuperação da lixeira verificados.');
+
+const start=performance.now();
+const many=Array.from({length:1000},(_,i)=>create(`2099-12-${String(1+i%25).padStart(2,'0')}`,'02:30','Fictício '+i));
+assert.equal((await write(many,{imported:true})).filter(r=>r.state==='saved').length,1000);
+assert.equal((await rpc('snapshot')).rows.filter(r=>r.day.startsWith('2099')).length,1000);
+const large=await check(Array.from({length:25},(_,i)=>({day:`2099-12-${String(i+1).padStart(2,'0')}`,time:'02:30'})));
+assert.equal(large.filter(r=>r.reason==='Horário ocupado').length,25);
+console.log('1.000 registros persistidos e 25 consultas de disponibilidade corretas em '+Math.round(performance.now()-start)+' ms (incluindo Docker e conexões).');
+
+await sql('select agenda_gaby.daily_backup();');
+const backupDay=await sql('select max(day) from agenda_gaby.backups');
+const removed=many[0].id;
+await sql(`delete from agenda_gaby.rows where id='${removed}';`);
+assert.equal(await get(removed),undefined);
+assert.equal(await sql(`select agenda_gaby.restore_missing('${backupDay}');`),'1');
+assert.equal((await get(removed)).name,'Fictício 0');
+assert.equal(await sql(`select agenda_gaby.restore_missing('${backupDay}');`),'0');
+console.log('Backup e recuperação de um registro ausente verificados; segunda recuperação é idempotente.');

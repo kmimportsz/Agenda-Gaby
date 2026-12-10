@@ -1,0 +1,37 @@
+{
+  "name": "agenda-gaby",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test:e2e": "playwright test"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kmimportsz/Agenda-Gaby.git"
+  },
+  "keywords": [],
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/kmimportsz/Agenda-Gaby/issues"
+  },
+  "homepage": "https://github.com/kmimportsz/Agenda-Gaby#readme",
+  "dependencies": {
+    "@fontsource/great-vibes": "5.3.1",
+    "@fontsource/inter": "5.3.1",
+    "@supabase/supabase-js": "2.120.0",
+    "jspdf": "4.2.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "write-excel-file": "4.1.10"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "fflate": "0.8.4",
+    "vite": "8.4.2"
+  },
+  "private": true
+}
