@@ -1,6 +1,6 @@
 # Agenda Gaby
 
-Agenda privada de atendimentos de estética, feita para abrir no dia atual, editar diretamente e salvar automaticamente. Interface em português do Brasil, adaptada ao iPhone.
+Agenda privada de atendimentos de estética, feita para abrir no dia atual, editar diretamente e salvar automaticamente. Interface em português do Brasil, adaptada ao iPhone. [Abrir Agenda Gaby](https://kmimportsz.github.io/Agenda-Gaby/).
 
 - Agenda diária e calendário mensal com totais, pendências e conclusões.
 - Colagem de texto com prévia editável, alertas de horários, revisão de linhas ambíguas e importação idempotente.
@@ -24,7 +24,7 @@ npm run test:e2e
 npm run build
 ```
 
-Os testes funcionais interceptam a API e usam somente dados fictícios. A suíte SQL cria e descarta um PostgreSQL isolado. Para testes manuais integrados, aponte as variáveis do `.env.local` para um projeto de teste. A configuração padrão usa o KmIA. Nunca cadastre dados de teste no banco de produção.
+Os testes funcionais apontam para uma API simulada em um servidor local e usam somente dados fictícios. A suíte SQL cria e descarta um PostgreSQL isolado. Para testes manuais integrados, aponte as variáveis do `.env.local` para um projeto de teste. A configuração padrão usa o KmIA. Nunca cadastre dados de teste no banco de produção.
 
 ## Banco e acesso
 

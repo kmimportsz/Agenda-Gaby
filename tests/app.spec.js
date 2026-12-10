@@ -2,14 +2,9 @@ import {test,expect,devices} from '@playwright/test';
 import {readFile} from 'node:fs/promises';
 import {unzipSync,strFromU8} from 'fflate';
 
-const admin={id:'00000000-0000-4000-8000-000000000001',email:'editor@agenda-gaby.example',aud:'authenticated',role:'authenticated',app_metadata:{},user_metadata:{}};
-
 function database() {
-  const entries=new Map();
-  const rules=new Map();
-  let fail=false;
-  const session={user:admin,access_token:'test.token.only',token_type:'bearer',expires_in:3600,
-    expires_at:Math.floor(Date.now()/1000)+3600,refresh_token:'test'};
+  const account='editor-'+crypto.randomUUID();
+  const control='http://localhost:4178/__test/'+account;
   async function connect(context) {
     await context.addInitScript(()=>{
       Object.defineProperty(navigator,'clipboard',{value:{
@@ -17,46 +12,16 @@ function database() {
         write:async ([item])=>{window.copiedText=await (await item.getType('text/plain')).text();},
       }});
     });
-    await context.route('https://vpqgdqijdxfymuznfksn.supabase.co/**',async route=>{
-      const req=route.request();
-      const path=new URL(req.url()).pathname;
-      const body=req.postDataJSON()||{};
-      if (fail||!['/auth/v1/token','/auth/v1/logout'].includes(path)&&!path.includes('/rpc/')) {
-        return route.fulfill({status:503,json:{message:'Banco indisponível'}});
-      }
-      if(path==='/auth/v1/token') return route.fulfill({json:session});
-      if(path==='/auth/v1/logout') return route.fulfill({status:204});
-      if(path.endsWith('/gaby_snapshot')) return route.fulfill({json:{rows:[...entries.values()],rules:[...rules.values()],role:'admin'}});
-      if(path.endsWith('/gaby_rule')) {
-        if(body.remove)rules.delete(body.rule.id);else rules.set(body.rule.id,body.rule);
-        return route.fulfill({json:null});
-      }
-      if(path.endsWith('/gaby_write')) {
-        const results=body.entries.map(({id,patch})=>{
-          if(body.import_mode&&[...entries.values()].some(row=>row.day===patch.day&&row.time===patch.time&&row.name===patch.name))return {id,state:'duplicate'};
-          const previous=entries.get(id);
-          const row={id,status:'pending',deleted_at:null,completed_at:null,...previous,...patch,version:(previous?.version||0)+1};
-          row.completed_at=row.status==='done'?row.completed_at||new Date().toISOString():null;
-          entries.set(id,row);
-          return {id,state:'saved'};
-        });
-        return route.fulfill({json:results});
-      }
-      if(path.endsWith('/gaby_availability')) {
-        const result=body.slots.map(slot=>({...slot,reason:[...entries.values()].some(r=>r.day===slot.day&&r.time===slot.time&&r.status!=='cancelled'&&!r.deleted_at)?'Horário ocupado':null}));
-        return route.fulfill({json:result});
-      }
-      return route.fulfill({json:[]});
-    });
   }
-  return {connect,entries,fail:state=>{fail=state;}};
+  return {account,connect,rows:async()=>await (await fetch(control)).json(),
+    fail:async fail=>await fetch(control,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fail})})};
 }
 
-async function login(page) {
+async function login(page,account) {
   await page.goto('/');
   await expect(page.getByRole('heading',{name:'Acesso privado'})).toBeVisible();
   await expect(page.getByRole('button',{name:'Colar agenda'})).toHaveCount(0);
-  await page.getByLabel('Conta autorizada').fill('editor');
+  await page.getByLabel('Conta autorizada').fill(account);
   await page.getByLabel('Senha').fill('senha somente de teste');
   await page.getByRole('button',{name:'Entrar na agenda'}).click();
   await expect(page.getByText('Tudo salvo ✓')).toBeVisible();
@@ -74,7 +39,7 @@ test('agenda, calendário, importação, conclusão, relatórios e arquivos',asy
   const context=await browser.newContext();
   await db.connect(context);
   const page=await context.newPage();
-  await login(page);
+  await login(page,db.account);
   await page.getByRole('button',{name:'Colar agenda'}).click();
   await page.getByLabel('Texto da agenda').fill('02:30 Cliente fictícia A\n17h45 Cliente fictícia B');
   await page.getByRole('button',{name:'Conferir importação'}).click();
@@ -113,7 +78,7 @@ test('fila sobrevive a recarga e grava quando o banco retorna; iPhone e moviment
   const context=await browser.newContext({...devices['iPhone 13'],reducedMotion:'reduce'});
   await db.connect(context);
   const page=await context.newPage();
-  await login(page);
+  await login(page,db.account);
   expect(await page.locator('.silk-back').first().evaluate(node=>getComputedStyle(node).animationName)).toBe('none');
   expect(await page.locator('html').evaluate(node=>node.scrollWidth<=innerWidth)).toBeTruthy();
   const validManifest=await page.request.get('/manifest.webmanifest');
@@ -132,7 +97,7 @@ test('fila sobrevive a recarga e grava quando o banco retorna; iPhone e moviment
   await page.getByRole('button',{name:'Fechar',exact:true}).click();
   await context.setOffline(false);
   await expect(page.getByText('Tudo salvo ✓')).toBeVisible();
-  expect([...db.entries.values()].map(r=>r.name)).toContain('Rascunho recuperado');
+  expect((await db.rows()).map(r=>r.name)).toContain('Rascunho recuperado');
   await page.getByRole('button',{name:'Calendário',exact:true}).click();
   await expect(page.getByRole('region',{name:'Calendário mensal'})).toBeVisible();
   await context.close();
@@ -144,7 +109,7 @@ test('duas sessões, segunda consulta bloqueia horário ocupado e falha do banco
   const b=await browser.newContext();
   await db.connect(a);await db.connect(b);
   const first=await a.newPage(), second=await b.newPage();
-  await login(first);await login(second);
+  await login(first,db.account);await login(second,db.account);
   await first.getByRole('button',{name:'Horários disponíveis'}).click();
   await first.getByLabel('Horário personalizado').fill('14:30');
   await first.getByRole('button',{name:'Selecionar horário'}).click();
@@ -157,11 +122,11 @@ test('duas sessões, segunda consulta bloqueia horário ocupado e falha do banco
   await first.getByRole('button',{name:'03:00',exact:true}).click();
   await expect(first.getByText(/3h/)).toBeVisible();
   await first.getByRole('checkbox').check();
-  db.fail(true);
+  await db.fail(true);
   await first.getByRole('button',{name:'Copiar mensagem'}).click();
   await expect(first.getByText('Banco indisponível')).toBeVisible();
   expect(await first.evaluate(()=>window.copiedText)).toBeUndefined();
-  db.fail(false);
+  await db.fail(false);
   await first.getByLabel('Tema').selectOption('christmas');
   await first.getByRole('button',{name:'Copiar mensagem'}).click();
   await expect.poll(()=>first.evaluate(()=>window.copiedText)).toContain('AGENDA DE DEZEMBRO');

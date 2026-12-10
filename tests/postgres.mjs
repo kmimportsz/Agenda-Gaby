@@ -7,13 +7,14 @@ import {parseAgenda} from '../src/domain.js';
 
 const execFile=promisify(execFileCallback);
 const container=process.argv[2];
+const database=process.argv[3]||'postgres';
 const admin='00000000-0000-4000-8000-000000000001';
 const editor='00000000-0000-4000-8000-000000000002';
 const outsider='00000000-0000-4000-8000-000000000003';
 const json=value=>"'"+JSON.stringify(value).replaceAll("'","''")+"'::jsonb";
 async function sql(text, actor) {
   const statement=(actor?`set role authenticated; set request.jwt.claim.sub='${actor}';`:'')+text;
-  const {stdout}=await execFile('docker',['exec',container,'psql','-U','postgres','-qAt','-v','ON_ERROR_STOP=1','-c',statement],{maxBuffer:16*1024*1024});
+  const {stdout}=await execFile('docker',['exec',container,'psql','-U','postgres','-d',database,'-qAt','-v','ON_ERROR_STOP=1','-c',statement],{maxBuffer:16*1024*1024});
   return stdout.trim();
 }
 const rpc=async(name,args='',actor=admin)=>JSON.parse(await sql('select public.gaby_'+name+'('+args+');',actor));
@@ -105,7 +106,12 @@ const large=await check(Array.from({length:25},(_,i)=>({day:`2099-12-${String(i+
 assert.equal(large.filter(r=>r.reason==='Horário ocupado').length,25);
 console.log('1.000 registros persistidos e 25 consultas de disponibilidade corretas em '+Math.round(performance.now()-start)+' ms (incluindo Docker e conexões).');
 
+const oldTrash=crypto.randomUUID();
+await sql(`insert into agenda_gaby.rows (id,day,time,name,deleted_at)
+  values ('${oldTrash}','2026-12-01','02:30','Lixeira fictícia',now()-interval '31 days');`);
+assert.equal(await get(oldTrash),undefined);
 await sql('select agenda_gaby.daily_backup();');
+assert.equal(await sql(`select count(*) from agenda_gaby.rows where id='${oldTrash}';`),'1');
 const backupDay=await sql('select max(day) from agenda_gaby.backups');
 const removed=many[0].id;
 await sql(`delete from agenda_gaby.rows where id='${removed}';`);

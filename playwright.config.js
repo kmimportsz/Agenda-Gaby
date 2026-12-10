@@ -5,5 +5,6 @@ export default defineConfig({
   workers:1,
   timeout:45000,
   use:{baseURL:'http://localhost:4178',launchOptions:process.env.AGENDA_CHROMIUM_PATH?{executablePath:process.env.AGENDA_CHROMIUM_PATH}:{}},
-  webServer:{command:'npm run build && npm run preview -- --host localhost --port 4178 --strictPort --bypass-lock',url:'http://localhost:4178',reuseExistingServer:false},
+  webServer:{command:'npm run build && node tests/browser-server.mjs',url:'http://localhost:4178',reuseExistingServer:false,
+    env:{VITE_SUPABASE_URL:'http://localhost:4178',VITE_SUPABASE_KEY:'test-only-no-credentials'}},
 });
