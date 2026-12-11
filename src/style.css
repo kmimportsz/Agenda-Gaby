@@ -241,3 +241,11 @@ input[type=date],input[type=time],input[type=month]{min-width:0;max-width:100%;b
 @keyframes brand-satin-drift-front{0%,100%{transform:translate(6px,3px) scale(1.035,1.015)}25%{transform:translate(0,-3px) scale(1.02,.98)}50%{transform:translate(-6px,3px) scale(1.035,1.03)}75%{transform:translate(0,6px) scale(1.02,1)}}
 @keyframes brand-wordmark-reveal{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){.brand-satin .brand-flow-back,.brand-satin .brand-flow-front,.brand-satin .brand-wordmark{animation:none!important;will-change:auto}}
+
+/* Ajustes finais do título aprovado e da leitura da meta no iPhone. */
+.brand-satin .brand-wordmark{flex-direction:row;align-items:baseline;justify-content:center;gap:4px;white-space:nowrap;font-family:"Great Vibes",cursive;font-size:clamp(2.5rem,11.6vw,3.45rem);font-weight:400;line-height:1.15}
+.brand-satin .brand-eyebrow,.brand-satin .brand-signature{font:inherit;letter-spacing:0;text-transform:none;color:#843654;padding:0;margin:0;text-shadow:none}
+.brand-satin .brand-signature{margin-left:1px}
+.brand-satin .brand-ornament{font-size:.48em;margin:0 0 0 1px;color:#843654;align-self:center;gap:0}
+.brand-satin .brand-ornament i{display:none}
+.business-panel .goal-hero>strong>small{color:#fff;opacity:1;font-weight:600}
