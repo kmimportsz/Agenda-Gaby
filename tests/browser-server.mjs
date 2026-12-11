@@ -35,9 +35,9 @@ createServer(async(req,res)=>{
       if(db.fail)return reply({message:'Banco indisponível'},503);
       if(business){
         if(operation==='save_wait'){const old=db.waitlist.get(body.id);db.waitlist.set(body.id,{...body,created_at:old?.created_at||new Date().toISOString(),version:(old?.version||0)+1});}
-        if(operation==='confirm'){const w=db.waitlist.get(body.id);if(!w||!body.signal_confirmed)return reply({message:'Sinal não confirmado'},400);db.rows.set(w.id,{id:w.id,name:w.name,day:body.day,time:body.time,status:'pending',deleted_at:null,version:1});db.waitlist.set(w.id,{...w,status:'confirmed',appointment_id:w.id,price:body.price,estimated:false,version:w.version+1});db.finance.set(w.id,{appointment_id:w.id,price:body.price,received:body.received,version:1});return reply({appointment_id:w.id});}
+        if(operation==='confirm'){const w=db.waitlist.get(body.id);if(!w||!body.signal_confirmed)return reply({message:'Sinal não confirmado'},400);db.rows.set(w.id,{id:w.id,name:w.name,day:body.day,time:body.time,status:'pending',deleted_at:null,version:1});db.waitlist.set(w.id,{...w,status:'confirmed',appointment_id:w.id,price:body.price,estimated:false,version:w.version+1});db.finance.set(w.id,{appointment_id:w.id,price:body.price,received:body.received,estimated:!!body.estimated,version:1});return reply({appointment_id:w.id});}
         if(operation==='finance')db.finance.set(body.id,{appointment_id:body.id,price:body.price,received:body.received,version:(body.version||0)+1});
-        if(operation==='goal')db.goals.set(body.month,{month:body.month,target:body.target,other_revenue:body.other_revenue,version:(body.version||0)+1});
+        if(operation==='goal')db.goals.set(body.month,{month:body.month,target:body.target,other_revenue:body.other_revenue,ticket:body.ticket||160,version:(body.version||0)+1});
         return reply({waitlist:[...db.waitlist.values()],finance:[...db.finance.values()],goals:[...db.goals.values()]});
       }
       if(operation==='snapshot')return reply({rows:[...db.rows.values()],rules:[...db.rules.values()],role:'admin'});
