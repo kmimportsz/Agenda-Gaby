@@ -164,3 +164,29 @@ test('sem link ou com token inválido não há acesso e a revogação bloqueia u
   await context.close();
   await second.close();
 });
+
+
+test('mensagem compartilhada, lista de espera e meta mensal',async({browser})=>{
+ const db=database();const context=await browser.newContext();await db.register();await db.connect(context);
+ const page=await context.newPage();await login(page,db.account);
+ await expect(page.getByText(/de R\$.*15\.000,00/)).toBeVisible();
+ await page.evaluate(()=>{location.hash=new URLSearchParams({mensagem:'Nome: Cliente fictícia\nQuero extensão dia 22/12 às 14h30'}).toString();});
+ await expect(page.getByLabel('Nome da cliente')).toHaveValue('Cliente fictícia');
+ await expect(page.getByLabel('Procedimento')).toHaveValue('extensao');
+ await expect(page.getByLabel('Horário preferido')).toHaveValue('14:30');
+ await page.getByLabel('Valor previsto (R$)').fill('160');
+ await page.getByRole('button',{name:'Salvar na lista de espera'}).click();
+ await expect(page.getByText('Aguardando sinal',{exact:true})).toBeVisible();
+ await expect(page.getByText('R$ 160,00',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Confirmar sinal'}).click();
+ await expect(page.getByRole('button',{name:'Confirmar e enviar para agenda'})).toBeDisabled();
+ await page.getByLabel('Data confirmada').fill('2099-12-22');
+ await page.getByLabel('Duração em minutos').fill('60');
+ await page.getByLabel('Confirmo que recebi o sinal').check();
+ await page.getByRole('button',{name:'Confirmar e enviar para agenda'}).click();
+ await expect(page.getByText('Sinal confirmado. Atendimento inserido na agenda.')).toBeVisible();
+ await page.getByLabel('Filtrar').selectOption('confirmed');
+ await expect(page.getByText('Enviado para agenda')).toBeVisible();
+ expect((await db.rows()).filter(r=>r.name==='Cliente fictícia').length).toBe(1);
+ await context.close();
+});
