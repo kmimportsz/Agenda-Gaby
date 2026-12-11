@@ -33,6 +33,13 @@ function createAgenda({token,id}) {
     if (error) throw error;
     return data;
   }
+  async function business(operation,payload={}) {
+    if(denied||!navigator.onLine) throw new Error('Conecte-se para acessar a lista de espera e metas.');
+    if(operation!=='snapshot'&&pending()) throw new Error('Aguarde a sincronização da agenda.');
+    const {data,error}=await db.rpc('gaby_business',{token,operation,payload}).abortSignal(AbortSignal.timeout(12000));
+    if(error) throw new Error(error.message||'Falha na operação.');
+    return data;
+  }
   const prefix = 'agenda-gaby:link:'+id+':';
   const cacheKey = prefix+'cache';
   const queuePrefix = prefix+'op:';
@@ -203,6 +210,6 @@ function createAgenda({token,id}) {
     localStorage.removeItem(cacheKey);
     if(localStorage.getItem(accessKey)===token) localStorage.removeItem(accessKey);
   }
-  return {state,start,update,sync,resolve,rule,check,logout,history:appointment_id=>rpc('history',{appointment_id}),undo:forgetUndo,
+  return {state,start,update,sync,resolve,rule,check,logout,business,history:appointment_id=>rpc('history',{appointment_id}),undo:forgetUndo,
     importRows:rows=>enqueue(rows.map(({id,day,time,name})=>({id,base:{},patch:{day,time,name}})),true)};
 }
