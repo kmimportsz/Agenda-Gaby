@@ -15,6 +15,16 @@ self.addEventListener('install', event => event.waitUntil(caches.open(CACHE).the
 self.addEventListener('activate', event => event.waitUntil(caches.keys().then(names => Promise.all(names.filter(name => name.startsWith('agenda-gaby-') && name !== CACHE).map(name => caches.delete(name))))));
 self.addEventListener('fetch', event => {
   const request = event.request;
+  if (request.method === 'POST' && request.url === new URL('share-message',self.registration.scope).href) {
+    event.respondWith((async () => {
+      const data = await request.formData();
+      const message = [data.get('title'),data.get('text'),data.get('url')].filter(value => typeof value === 'string' && value.trim()).join('\\n').slice(0,5000);
+      const target = new URL('./',self.registration.scope);
+      target.hash = new URLSearchParams({mensagem:message}).toString();
+      return Response.redirect(target.href,303);
+    })());
+    return;
+  }
   if (request.method !== 'GET' || new URL(request.url).origin !== location.origin) return;
   if (request.mode === 'navigate') {
     event.respondWith(fetch(request).catch(() => caches.open(CACHE).then(cache => cache.match(new URL('index.html',self.registration.scope),{ignoreVary:true}))));
