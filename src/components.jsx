@@ -16,11 +16,23 @@ export function Icon({name,size=18}) {
 }
 export function Header() {
   return <header className="brand">
-    {[0,1].map(side=><svg className={'silk silk-'+side} key={side} viewBox="0 0 450 112" preserveAspectRatio="none" aria-hidden="true">
-      <path className="silk-back" d="M-20 45C79-8 114 92 206 55S333 94 460 60L460 75C338 105 303 54 213 77S84 19-20 70Z"/>
-      <path className="silk-front" d="M-20 60C70 7 142 99 221 73S345 42 460 69C341 56 310 84 224 88S79 39-20 81Z"/>
+    {[0,1].map(side=><svg className={'silk silk-'+side} key={side} viewBox="0 0 440 170" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id={'silk-main-'+side} x1="0" y1="0" x2=".8" y2="1" gradientUnits="objectBoundingBox">
+          <stop offset="0" stopColor="#f8e2eb"/><stop offset=".25" stopColor="#e8a0bc"/><stop offset=".43" stopColor="#fff0f6"/><stop offset=".62" stopColor="#d77da3"/><stop offset=".85" stopColor="#f8d4e4"/><stop offset="1" stopColor="#f5b9d1"/>
+        </linearGradient>
+        <linearGradient id={'silk-light-'+side} x1="0" y1="0" x2="1" y2=".6"><stop stopColor="#fff" stopOpacity=".1"/><stop offset=".45" stopColor="#fff" stopOpacity=".95"/><stop offset="1" stopColor="#fff" stopOpacity="0"/></linearGradient>
+      </defs>
+      <g className="silk-back">
+        <path fill={'url(#silk-main-'+side+')'} d="M-30 9C75 30 95 128 197 101S295 35 465 99L465 147C316 87 289 162 196 144S68 43-30 63Z"/>
+        <path fill={'url(#silk-light-'+side+')'} d="M-30 17C72 33 95 121 197 107S295 45 465 105L465 112C301 52 292 135 196 116S67 41-30 26Z"/>
+      </g>
+      <g className="silk-front">
+        <path fill={'url(#silk-main-'+side+')'} d="M-30 85C66 155 132 34 237 77S355 147 465 50L465 83C342 184 298 117 235 104S79 187-30 116Z"/>
+        <path fill={'url(#silk-light-'+side+')'} d="M-30 94C67 164 133 42 237 85S355 156 465 58L465 65C356 164 300 118 236 94S77 172-30 101Z"/>
+      </g>
     </svg>)}
-    <h1>Agenda Gaby</h1>
+    <div className="brand-title"><span className="brand-star" aria-hidden="true">✧</span><h1>Agenda Gaby</h1><span className="brand-star" aria-hidden="true">✧</span></div>
   </header>;
 }
 
@@ -36,7 +48,8 @@ export function Modal({title,close,children,wide=false}) {
 export function Calendar({day,month,setMonth,select,rows,rules}) {
   const first=monthStart(month);
   const start=move(first,-firstWeekday(first));
-  const days=Array.from({length:42},(_,i)=>move(start,i));
+  const next=from(first);next.setMonth(next.getMonth()+1);const monthDays=from(move(iso(next),-1)).getDate();
+  const days=Array.from({length:Math.ceil((firstWeekday(first)+monthDays)/7)*7},(_,i)=>move(start,i));
   const map=groupBy(rows,row=>row.day);
   const label=dayLabel(first,{month:'long',year:'numeric'});
   const shift=offset=>{const date=from(first);date.setMonth(date.getMonth()+offset);setMonth(iso(date));};
