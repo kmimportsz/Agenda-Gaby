@@ -20,6 +20,8 @@ function database() {
 
 async function login(page,account) {
   await page.goto('/#acesso='+account);
+  await expect(page.getByRole('navigation',{name:'Áreas da agenda'})).toBeVisible();
+  await page.getByRole('navigation',{name:'Áreas da agenda'}).getByRole('button',{name:'Agenda',exact:true}).click();
   await expect(page.getByRole('button',{name:'Colar agenda'})).toBeVisible();
   await expect.poll(()=>new URL(page.url()).hash).toBe('');
   await expect(page.getByText('Tudo salvo ✓')).toBeVisible();
@@ -45,10 +47,15 @@ test('agenda, calendário, importação, conclusão, relatórios e arquivos',asy
   await expect(page.getByText('2 registros em 1 dias', {exact:false})).toBeVisible();
   await page.getByRole('button',{name:'Importar 2 agendamentos'}).click();
   await expect(page.getByText('Tudo salvo ✓')).toBeVisible();
+  await page.getByRole('button',{name:'Calendário',exact:true}).click();
   await expect(page.getByRole('button',{name:/2 agendamentos, 0 concluídos, 2 pendentes/})).toBeVisible();
+  await page.getByRole('button',{name:'Agenda diária',exact:true}).click();
   await page.getByRole('button',{name:'Concluir atendimento'}).first().click();
+  await page.getByRole('button',{name:'Calendário',exact:true}).click();
   await expect(page.getByRole('button',{name:/2 agendamentos, 1 concluídos, 1 pendentes/})).toBeVisible();
+  await page.getByRole('button',{name:'Agenda diária',exact:true}).click();
   await expect(page.getByText('Tudo salvo ✓')).toBeVisible();
+  await page.getByRole('button',{name:'Calendário',exact:true}).click();
   await page.getByRole('button',{name:'Fechamentos',exact:false}).click();
   const pdfReady=page.waitForEvent('download');
   await page.getByRole('button',{name:'Salvar em PDF'}).click();
@@ -65,8 +72,11 @@ test('agenda, calendário, importação, conclusão, relatórios e arquivos',asy
   expect(strFromU8(archive['xl/worksheets/sheet1.xml'])).toContain('D2');
   expect(Object.values(archive).some(entry=>strFromU8(entry).includes('Concluído'))).toBeTruthy();
   await page.getByRole('button',{name:'Fechar',exact:true}).click();
+  await page.getByRole('button',{name:'Agenda diária',exact:true}).click();
   await page.getByRole('button',{name:'Desfazer conclusão'}).click();
+  await page.getByRole('button',{name:'Calendário',exact:true}).click();
   await expect(page.getByRole('button',{name:/2 agendamentos, 0 concluídos, 2 pendentes/})).toBeVisible();
+  await page.getByRole('button',{name:'Agenda diária',exact:true}).click();
   await page.getByRole('textbox',{name:'Pesquisar por nome'}).fill('ficTicia B');
   await expect(page.getByRole('button',{name:/Cliente fictícia B/})).toBeVisible();
   await context.close();
@@ -85,12 +95,14 @@ test('fila sobrevive a recarga e grava quando o banco retorna; iPhone e moviment
   expect((await validManifest.json()).display).toBe('standalone');
   await page.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));
   await page.reload();
+  await page.getByRole('navigation',{name:'Áreas da agenda'}).getByRole('button',{name:'Agenda',exact:true}).click();
   await expect(page.getByText('Tudo salvo ✓')).toBeVisible();
   await page.getByRole('button',{name:'Novo horário'}).click();
   await page.getByLabel('Nome do atendimento').fill('Rascunho recuperado');
   await context.setOffline(true);
   await expect(page.getByText('Sem conexão',{exact:true})).toBeVisible();
   await page.reload();
+  await page.getByRole('navigation',{name:'Áreas da agenda'}).getByRole('button',{name:'Agenda',exact:true}).click();
   await expect(page.getByLabel('Nome do atendimento')).toHaveValue('Rascunho recuperado');
   await page.getByRole('button',{name:'Horários disponíveis'}).click();
   await expect(page.getByRole('button',{name:'Copiar mensagem'})).toBeDisabled();
@@ -169,6 +181,7 @@ test('sem link ou com token inválido não há acesso e a revogação bloqueia u
 test('mensagem compartilhada, lista de espera e meta mensal',async({browser})=>{
  const db=database();const context=await browser.newContext();await db.register();await db.connect(context);
  const page=await context.newPage();await login(page,db.account);
+ await page.getByRole('button',{name:'Metas',exact:true}).click();
  await expect(page.getByText(/de R\$.*15\.000,00/)).toBeVisible();
  await page.evaluate(()=>{location.hash=new URLSearchParams({mensagem:'Nome: Cliente fictícia\nQuero extensão dia 22/12 às 14h30'}).toString();});
  await expect(page.getByLabel('Nome da cliente')).toHaveValue('Cliente fictícia');
@@ -176,8 +189,8 @@ test('mensagem compartilhada, lista de espera e meta mensal',async({browser})=>{
  await expect(page.getByLabel('Horário preferido')).toHaveValue('14:30');
  await page.getByLabel('Valor previsto (R$)').fill('160');
  await page.getByRole('button',{name:'Salvar na lista de espera'}).click();
- await expect(page.getByText('Aguardando sinal',{exact:true})).toBeVisible();
- await expect(page.getByText('R$ 160,00',{exact:true})).toBeVisible();
+ await expect(page.locator('.wait-card .wait-status').filter({hasText:'Aguardando sinal'})).toBeVisible();
+ await expect(page.locator('.business-grid strong').filter({hasText:'R$ 160,00'})).toBeVisible();
  await page.getByRole('button',{name:'Confirmar sinal'}).click();
  await expect(page.getByRole('button',{name:'Confirmar e enviar para agenda'})).toBeDisabled();
  await page.getByLabel('Data confirmada').fill('2099-12-22');
@@ -188,5 +201,26 @@ test('mensagem compartilhada, lista de espera e meta mensal',async({browser})=>{
  await page.getByLabel('Filtrar').selectOption('confirmed');
  await expect(page.getByText('Enviado para agenda')).toBeVisible();
  expect((await db.rows()).filter(r=>r.name==='Cliente fictícia').length).toBe(1);
+ await context.close();
+});
+
+test('iPhone estreito: calendário completo, formulário e estimativa por ticket editável',async({browser})=>{
+ const db=database();const context=await browser.newContext({...devices['iPhone 13'],viewport:{width:320,height:667}});await db.register();
+ const page=await context.newPage();await login(page,db.account);
+ await add(page,'Cliente teste mobile','14:00');
+ await page.getByRole('button',{name:'Calendário',exact:true}).click();
+ await expect(page.getByRole('region',{name:'Calendário mensal'})).toBeVisible();
+ expect(await page.locator('.calendar-grid').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBeTruthy();
+ expect(await page.locator('html').evaluate(el=>el.scrollWidth<=innerWidth)).toBeTruthy();
+ await page.getByRole('button',{name:'Metas',exact:true}).click();
+ await expect(page.locator('.goal-hero strong')).toContainText('160,00');
+ await page.getByRole('button',{name:'Editar meta e ticket médio'}).click();
+ await page.getByLabel('Ticket médio (R$)').fill('200');
+ await page.getByRole('button',{name:'Salvar meta'}).click();
+ await expect(page.locator('.goal-hero strong')).toContainText('200,00');
+ await page.getByRole('button',{name:'Lista de espera',exact:true}).click();
+ await page.getByRole('button',{name:'Nova cliente'}).click();
+ expect(await page.locator('.business-form').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBeTruthy();
+ expect(await page.getByLabel('Valor previsto (R$)').inputValue()).toBe('200');
  await context.close();
 });
