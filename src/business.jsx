@@ -89,6 +89,6 @@ export default function Business({store,rows,pending,children}){
  {shown.map(w=><article className="wait-card" key={w.id}><div className="business-row"><div><strong>{w.name}</strong><small>{services[w.service]} · {money(waitValue(w))}{w.estimated?' estimado':''}</small></div><span className={'wait-status '+w.status}><i/>{label[w.status]}</span></div><p>{w.preferred_day?dayLabel(w.preferred_day):'Data a definir'}{w.preferred_time?' · '+w.preferred_time.slice(0,5):''}{w.preference?' · '+w.preference:''}</p>{['signal','availability'].includes(w.status)&&<div className="business-actions"><button className="button secondary" onClick={()=>{setConfirmation(null);setDraft({...w});}}>Editar</button><button className="button primary" onClick={()=>{setDraft(null);setConfirmation({id:w.id,version:w.version,name:w.name,day:w.preferred_day||'',time:(w.preferred_time||'').slice(0,5),duration:'',price:waitValue(w),estimated:w.estimated,received:50,signal_confirmed:false});}}>Confirmar sinal</button></div>}{w.status==='confirmed'&&<small>Enviado para agenda</small>}</article>)}
  </>}
  </section>}
- <div hidden={tab==='wait'}>{children}</div>
+ <div hidden={tab!=='agenda'}>{children}</div>
  </>;
 }
