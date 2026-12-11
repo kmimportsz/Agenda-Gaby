@@ -225,3 +225,19 @@ input[type=date],input[type=time],input[type=month]{min-width:0;max-width:100%;b
 @keyframes silk-loop-front{0%,100%{transform:translate(0,0) rotate(0)}12.5%{transform:translate(-4px,5px) rotate(2deg)}25%{transform:translate(-6px,7px) rotate(3deg)}37.5%{transform:translate(-4px,5px) rotate(2deg)}50%{transform:translate(0,0) rotate(0)}62.5%{transform:translate(4px,-5px) rotate(-2deg)}75%{transform:translate(6px,-7px) rotate(-3deg)}87.5%{transform:translate(4px,-5px) rotate(-2deg)}}
 .brand h1{animation:none;text-shadow:0 1px 10px #fff,0 0 15px #fff}
 @media(prefers-reduced-motion:reduce){.silk-back,.silk-front{animation:none!important}}
+
+/* Wordmark: a single uninterrupted satin composition, edge to edge. */
+.brand.brand-satin{height:142px;position:relative;display:grid;place-items:center;overflow:hidden;isolation:isolate;background:radial-gradient(ellipse at 50% 34%,#fffdfd 0%,#fdf4f8 55%,#fff5f8 86%);padding:8px 12px 5px}
+.brand-ribbon{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;overflow:hidden}
+.brand-satin .brand-flow-back,.brand-satin .brand-flow-front{fill:unset;opacity:1;transform-origin:50% 50%;transform-box:fill-box;animation:brand-satin-drift 9s ease-in-out infinite;will-change:transform}
+.brand-satin .brand-flow-front{animation-name:brand-satin-drift-front;animation-duration:9s;animation-delay:-2.25s}
+.brand-satin .brand-wordmark{display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;z-index:1;margin:0;gap:0;line-height:1;animation:brand-wordmark-reveal .7s ease-out both;color:#823653;text-shadow:none}
+.brand-eyebrow{font-family:Inter,sans-serif;font-size:10px;font-weight:600;line-height:1.2;text-transform:uppercase;letter-spacing:.4em;padding-left:.4em;color:#985675;margin-bottom:1px}
+.brand-signature{font-family:"Great Vibes",cursive;font-size:clamp(3.5rem,16vw,4.5rem);font-weight:400;line-height:1.01;padding:0 14px 1px 8px;color:#843654;text-shadow:0 1px 0 #fff8fc;letter-spacing:-.025em}
+.brand-ornament{display:flex;align-items:center;justify-content:center;gap:6px;font:400 11px/1 Inter,sans-serif;color:#bb7796;margin-top:2px}
+.brand-ornament i{display:block;width:26px;height:1px;background:linear-gradient(90deg,transparent,#d1a0b7)}
+.brand-ornament i:last-child{transform:scaleX(-1)}
+@keyframes brand-satin-drift{0%,100%{transform:translate(-8px,-3px) scale(1.04,1)}25%{transform:translate(1px,3px) scale(1.02,1.045)}50%{transform:translate(8px,-3px) scale(1.04,.98)}75%{transform:translate(1px,-6px) scale(1.02,1.025)}}
+@keyframes brand-satin-drift-front{0%,100%{transform:translate(6px,3px) scale(1.035,1.015)}25%{transform:translate(0,-3px) scale(1.02,.98)}50%{transform:translate(-6px,3px) scale(1.035,1.03)}75%{transform:translate(0,6px) scale(1.02,1)}}
+@keyframes brand-wordmark-reveal{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){.brand-satin .brand-flow-back,.brand-satin .brand-flow-front,.brand-satin .brand-wordmark{animation:none!important;will-change:auto}}
