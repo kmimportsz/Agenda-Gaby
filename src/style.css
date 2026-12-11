@@ -159,3 +159,57 @@ dialog .checkbox input{width:18px;height:18px;accent-color:var(--deep)}
  .share-slots{grid-template-columns:repeat(6,minmax(0,1fr))}
  dialog{padding:14px}.dialog-actions .button{white-space:normal;text-align:center}
 }
+
+/* Agenda desenhada para toque e telas verticais, sem colunas de desktop. */
+.layout{width:100%;max-width:540px;padding:0 12px max(24px,env(safe-area-inset-bottom));margin-inline:auto}
+.brand{height:118px;isolation:isolate;background:radial-gradient(ellipse at 50% 25%,#fff 0,#fff0f6 55%,#fff5f8 100%)}
+.brand-title{display:flex;align-items:center;justify-content:center;gap:5px;position:relative;z-index:1;pointer-events:none}
+.brand h1{font-size:clamp(2.7rem,12vw,3.8rem);margin:0;line-height:1.18;text-shadow:0 2px 12px #fff,0 0 18px #fff,0 0 3px #fff;animation:brand-float 5s ease-in-out infinite}
+.brand-star{font-size:.9rem;color:#ad587c;animation:brand-glint 3s ease-in-out infinite}
+.brand-star:last-child{animation-delay:-1.5s}
+.silk{width:52%;height:116px;top:0;opacity:.9;overflow:visible}
+.silk-0{left:-23%;transform:none}.silk-1{right:-23%;transform:scaleX(-1)}
+.silk-back,.silk-front{fill:unset;opacity:.95;transform-origin:15% 50%;will-change:transform;animation:silk-flow 5s cubic-bezier(.42,0,.58,1) infinite alternate}
+.silk-front{animation:silk-flow-front 4.2s cubic-bezier(.42,0,.58,1) infinite alternate;opacity:.78}
+.silk-1 .silk-back{animation-delay:-2.4s}.silk-1 .silk-front{animation-delay:-1.6s}
+@keyframes silk-flow{0%{transform:translate(-9px,-13px) rotate(-12deg) scale(1.09,.88)}50%{transform:translate(12px,4px) rotate(1deg) scale(.96,1.1)}100%{transform:translate(-3px,13px) rotate(12deg) scale(1.16,.91)}}
+@keyframes silk-flow-front{0%{transform:translate(8px,16px) rotate(13deg) scale(1.12,.9)}100%{transform:translate(-12px,-12px) rotate(-13deg) scale(.95,1.16)}}
+@keyframes brand-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
+@keyframes brand-glint{0%,100%{opacity:.4;transform:scale(.8)}50%{opacity:1;transform:scale(1.2)}}
+.toolbar{flex-direction:column;align-items:stretch;gap:8px;margin-bottom:12px}
+.top-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.top-actions .button{min-width:0;white-space:normal;text-align:center;font-size:.79rem;padding:8px 6px;min-height:48px}
+.utility .search{flex:1;min-width:0}.search input{font-size:16px}
+.columns{display:block}.mobile-agenda .aside,.mobile-calendar .day-column{display:none}
+.mobile-tabs{display:flex;gap:4px;margin-bottom:10px;background:#fbe7ef;border-radius:12px;padding:4px}
+.mobile-tabs button{flex:1;border:0;background:transparent;border-radius:9px;display:flex;justify-content:center;align-items:center;padding:8px;gap:7px;min-height:44px;font-size:.89rem;color:var(--deep)}
+.mobile-tabs button[aria-pressed=true]{background:#fff;box-shadow:0 1px 4px #642c4318;font-weight:700}
+.panel{border-radius:18px}.daily,.calendar{padding:12px}
+.calendar .panel-title{margin-bottom:12px}.calendar h2{font-size:1.27rem}
+.calendar-grid{width:100%;min-width:0;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.date-cell{width:100%;min-width:0;height:clamp(44px,12vw,56px);padding:4px 1px;gap:1px}
+.date-cell .number{font-size:.78rem}.date-cell .count{font-size:.79rem}.mini-count{gap:3px;font-size:.53rem}
+.weekday{font-size:.56rem;min-width:0;padding:2px 0 5px}.legend{gap:6px 9px;font-size:.66rem}
+.day-heading{align-items:flex-start;flex-wrap:wrap;gap:10px;margin-bottom:12px}.day-nav{justify-content:flex-start}
+.day-nav .icon,.calendar .icon,.dialog-head .icon{min-height:44px;width:44px}
+.stat-strip{gap:4px;margin-bottom:14px}.stat-strip>div{padding:8px 3px;flex-basis:55px}
+.appointment-main{grid-template-columns:minmax(68px,82px) minmax(0,1fr) 40px 40px;gap:2px}
+.appointment input[type=time]{width:100%;min-width:0;max-width:100%;font-size:16px;padding:4px 0;appearance:none}
+.appointment input[type=time]::-webkit-date-and-time-value{text-align:left}
+.appointment input,.business-panel input,.business-panel select,.business-panel textarea{font-size:16px}
+.appointment .icon{min-height:44px;width:40px}
+.slot{grid-template-columns:34px minmax(0,1fr);gap:4px}.slot-label{font-size:.69rem}
+.slot-add,.button{min-height:44px}
+dialog,dialog.wide{width:min(100% - 16px,520px);max-width:calc(100% - 16px);max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));padding:13px;margin:auto;overflow:auto;overscroll-behavior:contain}
+dialog .dialog-head{position:sticky;top:-13px;background:#fff;z-index:2;padding:8px 0;margin-bottom:8px}
+dialog input,dialog select,dialog textarea{min-height:44px;max-width:100%;font-size:16px}
+.form-grid,.form-grid.compact{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));max-width:100%;align-items:end;gap:8px}
+.form-grid label{min-width:0}.form-grid label:has(input:not([type])),.form-grid label:has(textarea),.form-grid>.button{grid-column:1/-1}
+.review-list{max-height:none;overflow:visible;padding:0}
+.review-row .form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.dialog-actions{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.dialog-actions .button{white-space:normal;text-align:center;min-width:0}
+.share-slots{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.share-slots button{min-height:44px}
+.search-result{flex-wrap:wrap;overflow-wrap:anywhere}.review-issue{min-width:0;overflow-wrap:anywhere}
+input[type=date],input[type=time],input[type=month]{min-width:0;max-width:100%;box-sizing:border-box}
+@media(max-width:350px){.layout{padding-inline:7px}.daily,.calendar{padding:9px}.appointment-main{grid-template-columns:minmax(64px,74px) minmax(0,1fr) 34px 34px}.appointment .icon{width:34px}.slot{grid-template-columns:30px minmax(0,1fr)}.brand-title{gap:2px}.brand-star{font-size:.7rem}}
+@media(prefers-reduced-motion:reduce){.silk-back,.silk-front,.brand h1,.brand-star{animation:none!important}}
