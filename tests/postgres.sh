@@ -25,4 +25,5 @@ node tests/postgres.mjs "$container"
 docker exec -i "$container" psql -U postgres -q -v ON_ERROR_STOP=1 < tests/private-link.sql
 
 docker exec -i "$container" psql -U postgres -q -v ON_ERROR_STOP=1 < supabase/migrations/*_agenda_waitlist_goals.sql
+docker exec -i "$container" psql -U postgres -q -v ON_ERROR_STOP=1 < supabase/migrations/*_agenda_ticket_mobile_refinement.sql
 docker exec -i "$container" psql -U postgres -q -v ON_ERROR_STOP=1 < tests/business.sql
