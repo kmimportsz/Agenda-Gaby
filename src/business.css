@@ -23,3 +23,16 @@
 .wait-status.availability{background:#e9f4ff;color:#285b8b}.wait-status.confirmed{background:#e7f6eb;color:#28623d}.wait-status.withdrawn{background:#ffebef;color:#8a2f42}
 @media(max-width:350px){.business-panel{padding:10px}.business-tabs button{font-size:.76rem}.business-grid>div{padding:8px}.business-actions{flex-direction:column}.business-actions .button{flex:auto}.wait-card .business-row{flex-wrap:wrap}.wait-status{max-width:100%}}
 @media(prefers-reduced-motion:reduce){.goal-progress i,.goal-progress i:after{animation:none!important;transition:none!important}}
+
+/* Anima a linha inteira da meta de forma contínua, inclusive após carregar. */
+.goal-progress{position:relative;isolation:isolate;height:15px;overflow:hidden;background:#ffffff32}
+.goal-progress i{display:block;position:relative;overflow:hidden;background:linear-gradient(90deg,#ffd9e9,#fff5fa,#f9c7dd);animation:goal-fill-in 1.2s cubic-bezier(.2,.75,.25,1) both;transition:width .9s cubic-bezier(.2,.75,.25,1);min-width:0}
+.goal-progress i:after{content:none}
+.goal-progress i span{position:absolute;inset:0;width:240%;max-width:none;height:100%;background:repeating-linear-gradient(112deg,transparent 0,transparent 28px,#fff9 47px,transparent 66px,transparent 88px);animation:goal-flow 2.5s linear infinite;pointer-events:none}
+@keyframes goal-fill-in{from{transform:scaleX(0);transform-origin:left}to{transform:scaleX(1);transform-origin:left}}
+@keyframes goal-flow{from{transform:translateX(-88px)}to{transform:translateX(0)}}
+.goal-hero{animation:goal-appear .45s ease-out both}
+@keyframes goal-appear{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+.wait-delete-row{display:flex;justify-content:flex-end;border-top:1px solid #f0e1e7;margin-top:8px;padding-top:7px}
+.wait-delete-row .button{min-height:44px;padding:7px 14px;font-size:.78rem}
+@media(prefers-reduced-motion:reduce){.goal-hero,.goal-progress i,.goal-progress i span{animation:none!important;transition:none!important}}
