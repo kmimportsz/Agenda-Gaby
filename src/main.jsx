@@ -9,6 +9,8 @@ import './style.css';
 import {Calendar,Daily,Header,Icon,Modal,StatStrip} from './components.jsx';
 import {Details,ImportAgenda,Reports,Rules} from './dialogs.jsx';
 import Availability from './availability.jsx';
+import Business from './business.jsx';
+import './business.css';
 import {dayLabel,isDate,move,searchKey,sortRows,today,visibleRows} from './domain.js';
 import {loadAccess,useAgenda} from './store.js';
 
@@ -63,6 +65,7 @@ function Agenda({access,closeAccess}) {
   </section></main>;
 
   return <main className="layout">
+    <Business store={store} rows={rows} pending={state.pending}>
     <div className="toolbar">
       <div className="top-actions">
         <button className="button primary" onClick={()=>show('import')}><Icon name="paste"/> Colar agenda</button>
@@ -113,6 +116,7 @@ function Agenda({access,closeAccess}) {
       {!state.status.startsWith('Tudo')&&<button className="button subtle" onClick={()=>void store.sync()}>Sincronizar</button>}
       <button className="button subtle" onClick={()=>show('install')}>Instalar no iPhone</button>
     </footer>
+    </Business>
     {modal==='import'&&<Modal title="Colar agenda" close={clear} wide><ImportAgenda day={day} rows={rows} store={store} close={clear}/></Modal>}
     {modal==='availability'&&<Modal title="Horários disponíveis" close={clear} wide><Availability day={day} rows={rows} rules={state.rules} store={store} pending={state.pending}/></Modal>}
     {modal==='reports'&&<Modal title="Fechamentos e exportações" close={clear} wide><Reports rows={rows} day={day}/></Modal>}
@@ -142,8 +146,9 @@ function App() {
     let active=true;
     const load=()=>void loadAccess().then(value=>{if(active)setAccess(value);},()=>{if(active)setAccess(null);});
     load();
-    window.addEventListener('hashchange',load);
-    return()=>{active=false;window.removeEventListener('hashchange',load);};
+    const hashChange=()=>{if(new URLSearchParams(location.hash.slice(1)).has('acesso'))load();};
+    window.addEventListener('hashchange',hashChange);
+    return()=>{active=false;window.removeEventListener('hashchange',hashChange);};
   },[]);
   return <><Header/>{access===undefined?<main className="login"><p role="status">Carregando…</p></main>:access?<Agenda key={access.id} access={access} closeAccess={()=>setAccess(null)}/>:<PrivateLink/>}</>;
 }
