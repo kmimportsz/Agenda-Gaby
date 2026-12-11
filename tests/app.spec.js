@@ -224,3 +224,38 @@ test('iPhone estreito: calendário completo, formulário e estimativa por ticket
  expect(await page.getByLabel('Valor previsto (R$)').inputValue()).toBe('200');
  await context.close();
 });
+
+
+test('desistência e exclusão retiram o potencial; confirmação não exige duração',async({browser})=>{
+ const db=database();const context=await browser.newContext({...devices['iPhone 13']});await db.register();
+ const page=await context.newPage();await login(page,db.account);
+ await page.getByRole('button',{name:'Lista de espera',exact:true}).click();
+ await page.getByRole('button',{name:'Nova cliente'}).click();
+ await page.getByLabel('Nome da cliente').fill('Teste opcional');
+ await page.getByLabel('Data preferida').fill('2099-12-22');
+ await page.getByRole('button',{name:'Salvar na lista de espera'}).click();
+ await expect(page.locator('.wait-card')).toHaveCount(1);
+ await expect(page.locator('.business-grid strong').last()).toContainText('160,00');
+ await page.getByRole('button',{name:'Editar',exact:true}).click();
+ await page.getByLabel('Situação').selectOption('withdrawn');
+ await page.getByRole('button',{name:'Salvar na lista de espera'}).click();
+ await expect(page.locator('.wait-card')).toHaveCount(0);
+ await expect(page.locator('.business-grid strong').last()).toContainText('0,00');
+ await page.getByLabel('Filtrar').selectOption('all');
+ await expect(page.locator('.wait-card .wait-status')).toContainText('Desistência');
+ page.once('dialog',d=>d.accept());
+ await page.getByRole('button',{name:'Excluir',exact:true}).click();
+ await expect(page.locator('.wait-card')).toHaveCount(0);
+ await page.getByRole('button',{name:'Nova cliente'}).click();
+ await page.getByLabel('Nome da cliente').fill('Teste confirmação');
+ await page.getByLabel('Data preferida').fill('2099-12-22');
+ await page.getByLabel('Horário preferido').fill('14:00');
+ await page.getByRole('button',{name:'Salvar na lista de espera'}).click();
+ await page.getByRole('button',{name:'Confirmar sinal'}).click();
+ await expect(page.getByLabel('Duração em minutos')).not.toHaveAttribute('required','');
+ await page.getByLabel('Confirmo que recebi o sinal').check();
+ await page.getByRole('button',{name:'Confirmar e enviar para agenda'}).click();
+ await expect(page.getByText('Sinal confirmado. Atendimento inserido na agenda.')).toBeVisible();
+ await expect(page.locator('.business-grid strong').last()).toContainText('0,00');
+ await context.close();
+});
