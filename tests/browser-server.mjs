@@ -6,7 +6,7 @@ const dbs=new Map();
 const mime={'.html':'text/html','.css':'text/css','.js':'text/javascript','.png':'image/png','.webmanifest':'application/manifest+json','.woff2':'font/woff2','.woff':'font/woff'};
 const dist=resolve('dist');
 const getDB=id=>{
-  if(!dbs.has(id))dbs.set(id,{rows:new Map(),rules:new Map(),fail:false});
+  if(!dbs.has(id))dbs.set(id,{rows:new Map(),rules:new Map(),waitlist:new Map(),finance:new Map(),goals:new Map(),fail:false});
   return dbs.get(id);
 };
 
@@ -27,11 +27,19 @@ createServer(async(req,res)=>{
         if(req.method==='POST'&&'revoked' in body)db.revoked=!!body.revoked;
         return reply([...db.rows.values()]);
       }
-      const db=path.endsWith('/gaby_link')?dbs.get(body.token):null;
+      const business=path.endsWith('/gaby_business');
+      const db=path.endsWith('/gaby_link')||business?dbs.get(body.token):null;
       if(!db||db.revoked)return reply({code:'42501',message:'Acesso negado'},401);
       const operation=body.operation;
       Object.assign(body,body.payload);
       if(db.fail)return reply({message:'Banco indisponível'},503);
+      if(business){
+        if(operation==='save_wait'){const old=db.waitlist.get(body.id);db.waitlist.set(body.id,{...body,created_at:old?.created_at||new Date().toISOString(),version:(old?.version||0)+1});}
+        if(operation==='confirm'){const w=db.waitlist.get(body.id);if(!w||!body.signal_confirmed)return reply({message:'Sinal não confirmado'},400);db.rows.set(w.id,{id:w.id,name:w.name,day:body.day,time:body.time,status:'pending',deleted_at:null,version:1});db.waitlist.set(w.id,{...w,status:'confirmed',appointment_id:w.id,price:body.price,estimated:false,version:w.version+1});db.finance.set(w.id,{appointment_id:w.id,price:body.price,received:body.received,version:1});return reply({appointment_id:w.id});}
+        if(operation==='finance')db.finance.set(body.id,{appointment_id:body.id,price:body.price,received:body.received,version:(body.version||0)+1});
+        if(operation==='goal')db.goals.set(body.month,{month:body.month,target:body.target,other_revenue:body.other_revenue,version:(body.version||0)+1});
+        return reply({waitlist:[...db.waitlist.values()],finance:[...db.finance.values()],goals:[...db.goals.values()]});
+      }
       if(operation==='snapshot')return reply({rows:[...db.rows.values()],rules:[...db.rules.values()],role:'admin'});
       if(operation==='rule') {
         if(body.remove)db.rules.delete(body.rule.id);else db.rules.set(body.rule.id,body.rule);
