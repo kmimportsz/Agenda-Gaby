@@ -15,24 +15,34 @@ export function Icon({name,size=18}) {
   return <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth={name==='more'?3:1.7} strokeLinecap="round" strokeLinejoin="round"><path d={paths[name]}/></svg>;
 }
 export function Header() {
-  return <header className="brand">
-    {[0,1].map(side=><svg className={'silk silk-'+side} key={side} viewBox="0 0 440 170" preserveAspectRatio="none" aria-hidden="true">
+  return <header className="brand brand-satin">
+    <svg className="brand-ribbon" viewBox="0 0 480 152" preserveAspectRatio="none" aria-hidden="true" focusable="false">
       <defs>
-        <linearGradient id={'silk-main-'+side} x1="0" y1="0" x2=".8" y2="1" gradientUnits="objectBoundingBox">
-          <stop offset="0" stopColor="#f8e2eb"/><stop offset=".25" stopColor="#e8a0bc"/><stop offset=".43" stopColor="#fff0f6"/><stop offset=".62" stopColor="#d77da3"/><stop offset=".85" stopColor="#f8d4e4"/><stop offset="1" stopColor="#f5b9d1"/>
+        <linearGradient id="brand-satin-back" x1="0" y1="0" x2=".12" y2="1">
+          <stop offset="0" stopColor="#e9acc5"/><stop offset=".22" stopColor="#fff1f7"/><stop offset=".42" stopColor="#edb7cf"/><stop offset=".67" stopColor="#d692b3"/><stop offset=".83" stopColor="#fce4ef"/><stop offset="1" stopColor="#e5a6c3"/>
         </linearGradient>
-        <linearGradient id={'silk-light-'+side} x1="0" y1="0" x2="1" y2=".6"><stop stopColor="#fff" stopOpacity=".1"/><stop offset=".45" stopColor="#fff" stopOpacity=".95"/><stop offset="1" stopColor="#fff" stopOpacity="0"/></linearGradient>
+        <linearGradient id="brand-satin-front" x1="0" y1="0" x2=".1" y2="1">
+          <stop offset="0" stopColor="#b8668b"/><stop offset=".17" stopColor="#f5c8dc"/><stop offset=".33" stopColor="#fff0f6"/><stop offset=".49" stopColor="#e8a8c5"/><stop offset=".72" stopColor="#ce81a4"/><stop offset=".91" stopColor="#f7d6e6"/><stop offset="1" stopColor="#e2a3be"/>
+        </linearGradient>
+        <linearGradient id="brand-ribbon-transparency">
+          <stop offset="0" stopColor="white"/><stop offset=".23" stopColor="white" stopOpacity=".86"/><stop offset=".42" stopColor="white" stopOpacity=".24"/><stop offset=".5" stopColor="white" stopOpacity=".13"/><stop offset=".58" stopColor="white" stopOpacity=".24"/><stop offset=".77" stopColor="white" stopOpacity=".86"/><stop offset="1" stopColor="white"/>
+        </linearGradient>
+        <mask id="brand-ribbon-mask" maskUnits="userSpaceOnUse" x="-100" y="-100" width="680" height="352">
+          <rect x="-100" y="-100" width="680" height="352" fill="url(#brand-ribbon-transparency)"/>
+        </mask>
       </defs>
-      <g className="silk-back">
-        <path fill={'url(#silk-main-'+side+')'} d="M-30 9C75 30 95 128 197 101S295 35 465 99L465 147C316 87 289 162 196 144S68 43-30 63Z"/>
-        <path fill={'url(#silk-light-'+side+')'} d="M-30 17C72 33 95 121 197 107S295 45 465 105L465 112C301 52 292 135 196 116S67 41-30 26Z"/>
+      <g mask="url(#brand-ribbon-mask)">
+        <g className="silk-back brand-flow-back">
+          <path fill="url(#brand-satin-back)" d="M-80 66 C-15 24 36 29 87 49 S178 122 240 104 S341 25 396 40 S479 99 560 52 L560 91 C478 133 429 78 389 73 S296 145 240 137 S144 99 83 81 S-17 69 -80 103 Z"/>
+          <path fill="none" stroke="#fff7fa" strokeOpacity=".7" strokeWidth="1.3" d="M-80 72 C-15 30 36 35 87 55 S178 128 240 110 S341 31 396 46 S479 105 560 58"/>
+        </g>
+        <g className="silk-front brand-flow-front">
+          <path fill="url(#brand-satin-front)" d="M-80 99 C-8 124 37 104 91 77 S180 40 240 64 S337 109 395 80 S492 23 560 54 L560 85 C489 54 452 85 399 107 S306 132 240 98 S144 83 93 106 S-7 153 -80 129 Z"/>
+          <path fill="none" stroke="#fff5f9" strokeOpacity=".78" strokeWidth="1.6" d="M-80 104 C-8 129 37 109 91 82 S180 45 240 69 S337 114 395 85 S492 28 560 59"/>
+        </g>
       </g>
-      <g className="silk-front">
-        <path fill={'url(#silk-main-'+side+')'} d="M-30 85C66 155 132 34 237 77S355 147 465 50L465 83C342 184 298 117 235 104S79 187-30 116Z"/>
-        <path fill={'url(#silk-light-'+side+')'} d="M-30 94C67 164 133 42 237 85S355 156 465 58L465 65C356 164 300 118 236 94S77 172-30 101Z"/>
-      </g>
-    </svg>)}
-    <div className="brand-title"><span className="brand-star" aria-hidden="true">✧</span><h1>Agenda Gaby</h1><span className="brand-star" aria-hidden="true">✧</span></div>
+    </svg>
+    <h1 className="brand-wordmark"><span className="brand-eyebrow">Agenda</span><span className="brand-signature">Gaby</span><span className="brand-ornament" aria-hidden="true"><i/>✧<i/></span></h1>
   </header>;
 }
 
