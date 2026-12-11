@@ -213,3 +213,15 @@ dialog input,dialog select,dialog textarea{min-height:44px;max-width:100%;font-s
 input[type=date],input[type=time],input[type=month]{min-width:0;max-width:100%;box-sizing:border-box}
 @media(max-width:350px){.layout{padding-inline:7px}.daily,.calendar{padding:9px}.appointment-main{grid-template-columns:minmax(64px,74px) minmax(0,1fr) 34px 34px}.appointment .icon{width:34px}.slot{grid-template-columns:30px minmax(0,1fr)}.brand-title{gap:2px}.brand-star{font-size:.7rem}}
 @media(prefers-reduced-motion:reduce){.silk-back,.silk-front,.brand h1,.brand-star{animation:none!important}}
+
+/* Cetim em ciclo fechado: sem inversão brusca, sem recortes no centro. */
+.brand{height:118px;overflow:hidden}
+.silk{width:57%;height:132px;top:-9px;opacity:.83}
+.silk-0{left:-27%}.silk-1{right:-27%}
+.silk-back{animation:silk-loop 8s linear infinite;transform-origin:15% 50%}
+.silk-front{animation:silk-loop-front 8s linear infinite;transform-origin:15% 50%}
+.silk-1 .silk-back{animation-delay:-4s}.silk-1 .silk-front{animation-delay:-2s}
+@keyframes silk-loop{0%,100%{transform:translate(0,0) rotate(0) scale(1,1)}12.5%{transform:translate(3px,-5px) rotate(-2deg) scale(1.012,1.025)}25%{transform:translate(6px,-7px) rotate(-3deg) scale(1.025,1.04)}37.5%{transform:translate(3px,-5px) rotate(-2deg) scale(1.012,1.025)}50%{transform:translate(0,0) rotate(0) scale(1,1)}62.5%{transform:translate(-3px,5px) rotate(2deg) scale(.988,.975)}75%{transform:translate(-6px,7px) rotate(3deg) scale(.975,.96)}87.5%{transform:translate(-3px,5px) rotate(2deg) scale(.988,.975)}}
+@keyframes silk-loop-front{0%,100%{transform:translate(0,0) rotate(0)}12.5%{transform:translate(-4px,5px) rotate(2deg)}25%{transform:translate(-6px,7px) rotate(3deg)}37.5%{transform:translate(-4px,5px) rotate(2deg)}50%{transform:translate(0,0) rotate(0)}62.5%{transform:translate(4px,-5px) rotate(-2deg)}75%{transform:translate(6px,-7px) rotate(-3deg)}87.5%{transform:translate(4px,-5px) rotate(-2deg)}}
+.brand h1{animation:none;text-shadow:0 1px 10px #fff,0 0 15px #fff}
+@media(prefers-reduced-motion:reduce){.silk-back,.silk-front{animation:none!important}}
