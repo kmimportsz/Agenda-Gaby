@@ -90,7 +90,7 @@ function Agenda({access,closeAccess}) {
     </section>}
     {state.conflicts.length>0&&<div className="warning conflicts"><span>Há edições para revisar antes de sincronizar.</span><button className="button secondary" onClick={()=>show('conflicts')}>Revisar alterações</button></div>}
     {(notice||state.notice)&&<p className="inline-notice" role="status">{notice||state.notice}{notice&&<button className="icon subtle" aria-label="Dispensar aviso" onClick={()=>setNotice('')}><Icon name="close" size={15}/></button>}</p>}
-    <div className="mobile-tabs"><button aria-pressed={mobileTab==='agenda'} onClick={()=>setMobileTab('agenda')}><Icon name="clock"/> Agenda</button><button aria-pressed={mobileTab==='calendar'} onClick={()=>setMobileTab('calendar')}><Icon name="calendar"/> Calendário</button></div>
+    <div className="mobile-tabs"><button aria-pressed={mobileTab==='agenda'} onClick={()=>setMobileTab('agenda')}><Icon name="clock"/> Agenda diária</button><button aria-pressed={mobileTab==='calendar'} onClick={()=>setMobileTab('calendar')}><Icon name="calendar"/> Calendário</button></div>
     <div className={'columns mobile-'+mobileTab}>
       <div className="day-column">
         <section className="panel daily">
@@ -112,11 +112,11 @@ function Agenda({access,closeAccess}) {
         <button className="panel report-link" onClick={()=>show('reports')}><span className="report-icon"><Icon name="report"/></span><span><strong>Fechamentos</strong><small>Consulte, compartilhe ou exporte sua agenda</small></span><Icon name="right"/></button>
       </aside>
     </div>
+    </Business>
     <footer><span role="status" className={'sync '+(state.status.startsWith('Tudo')?'synced':'')}>{state.status}</span>
       {!state.status.startsWith('Tudo')&&<button className="button subtle" onClick={()=>void store.sync()}>Sincronizar</button>}
       <button className="button subtle" onClick={()=>show('install')}>Instalar no iPhone</button>
     </footer>
-    </Business>
     {modal==='import'&&<Modal title="Colar agenda" close={clear} wide><ImportAgenda day={day} rows={rows} store={store} close={clear}/></Modal>}
     {modal==='availability'&&<Modal title="Horários disponíveis" close={clear} wide><Availability day={day} rows={rows} rules={state.rules} store={store} pending={state.pending}/></Modal>}
     {modal==='reports'&&<Modal title="Fechamentos e exportações" close={clear} wide><Reports rows={rows} day={day}/></Modal>}
