@@ -259,3 +259,24 @@ test('desistência e exclusão retiram o potencial; confirmação não exige dur
  await expect(page.locator('.business-grid strong').last()).toContainText('0,00');
  await context.close();
 });
+
+test('links do Pages removem a origem do ChatGPT sem perder acesso nem pedido',async({page})=>{
+  const db=database();
+  await db.register();
+  await page.goto('/agenda/?utm_source=chatgpt.com&via=dia#acesso='+db.account);
+  await expect(page.getByRole('navigation',{name:'Áreas da agenda'})).toBeVisible();
+  expect(new URL(page.url()).search).toBe('?via=dia');
+  await page.route('**/rpc/gaby_online',route=>{
+    const {op,token}=route.request().postDataJSON();
+    if(token||op!=='catalog')return route.fulfill({status:403,json:{}});
+    return route.fulfill({json:{name:'Rainhas Glow Up',services:[],open:false,days:60,color:'#ae4766'}});
+  });
+  await page.setViewportSize({width:375,height:812});
+  await page.goto('/agendar/?utm_source=chatgpt.com');
+  await expect(page.getByText('Pedidos online pausados.',{exact:false})).toBeVisible();
+  expect(await page.locator('html').evaluate(el=>el.scrollWidth<=innerWidth)).toBe(true);
+  expect(await page.locator('body').innerText()).not.toMatch(/Painel Gaby|Agenda Gaby|Acesso da Gaby/);
+  const order=randomBytes(32).toString('hex');
+  await page.goto('/agendar/?utm_source=chatgpt.com#pedido='+order);
+  await expect(page).toHaveURL('http://localhost:4178/agendar/#pedido='+order);
+});
