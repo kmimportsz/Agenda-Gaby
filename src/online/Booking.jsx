@@ -49,13 +49,24 @@ const states = {
 };
 const storage = stage ? "gaby.hml.orders" : "gaby.orders";
 function saved() {
-  return JSON.parse(localStorage.getItem(storage) || "[]");
+  try {
+    const values = JSON.parse(localStorage.getItem(storage) || "[]");
+    return Array.isArray(values) ? values.filter(v => typeof v === "string" && /^[a-f0-9]{64}$/.test(v)).slice(0, 30) : [];
+  } catch {
+    return [];
+  }
 }
 function remember(key) {
-  localStorage.setItem(
-    storage,
-    JSON.stringify([key, ...saved().filter((v) => v !== key)].slice(0, 30)),
-  );
+  // The server may already have accepted the request. Local storage failure
+  // must never turn a successful booking into an apparent booking failure.
+  try {
+    localStorage.setItem(
+      storage,
+      JSON.stringify([key, ...saved().filter((v) => v !== key)].slice(0, 30)),
+    );
+  } catch {
+    // The individual order link remains available on the status screen.
+  }
 }
 function Times({ config, order, onNext, onWait }) {
   const start = today(),
