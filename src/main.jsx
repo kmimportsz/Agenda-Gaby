@@ -18,9 +18,13 @@ import {dayLabel,isDate,move,searchKey,sortRows,today,visibleRows} from './domai
 import {loadAccess,useAgenda} from './store.js';
 
 const route = new URLSearchParams(location.search);
+if (route.getAll('utm_source').includes('chatgpt.com')) {
+  route.delete('utm_source','chatgpt.com');
+  history.replaceState(history.state,'',location.pathname+(route.size?'?'+route:'')+location.hash);
+}
 const panelRoute = route.has('painel') || /\/painel\/(index.html)?$/.test(location.pathname);
 const adminRoute = panelRoute || route.has('agenda') || /\/agenda\/(index.html)?$/.test(location.pathname);
-const publicRoute = !adminRoute && (route.has('agendar') || stage);
+const publicRoute = !adminRoute && (route.has('agendar') || /\/agendar\/(index\.html)?$/.test(location.pathname) || stage);
 const nowTime=()=>new Intl.DateTimeFormat('en-GB',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date());
 function PrivateLink() {
   return <main className="login"><section className="panel login-panel">
@@ -72,7 +76,7 @@ function Agenda({access,closeAccess}) {
     <button className="button subtle" onClick={()=>void logout()}>Sair</button>
   </section></main>;
 
-  if(panelRoute&&state.role==='admin'&&state.ready) return <Panel token={access.token}/>;
+  if(panelRoute) return state.ready&&state.role==='admin'?<Panel token={access.token}/>:<PrivateLink/>;
   return <main className="layout">
     {state.role==='admin'&&<Desk {...{desk,load,token:access.token,sync:store.sync,pending:state.pending}}/>}
     <Business orders={desk?.orders||[]} store={store} rows={rows} pending={state.pending}>

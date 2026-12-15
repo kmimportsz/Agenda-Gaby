@@ -8,7 +8,7 @@ export default defineConfig({
     generateBundle(_,bundle) {
       const hml=process.env.VITE_STAGE==='supabase';
       const ns=hml?'gaby-hml-':'agenda-gaby-';
-      const assets=[...(hml?['./agenda/','./painel/','./capa.webp','./catalogo.webp']:[]),'./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png',...Object.keys(bundle).map(file=>'./'+file)];
+      const assets=['./agenda/','./painel/','./capa.webp','./catalogo.webp',...(hml?[]:['./agendar/']),'./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png',...Object.keys(bundle).map(file=>'./'+file)];
       const cache=ns+createHash('sha256').update(assets.join('|')).digest('hex').slice(0,16);
       this.emitFile({type:'asset',fileName:'sw.js',source:`
 const CACHE = ${JSON.stringify(cache)};

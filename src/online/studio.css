@@ -1224,3 +1224,10 @@ html:has(dialog[open]) {
   right: auto;
   transform: translate(-50%, -50%);
 }
+@media (max-width: 680px) {
+  .studio .wordmark.long-name > span:not(.photo) {
+    font-size: clamp(23px, 7vw, 37px);
+    line-height: 1.14;
+    overflow-wrap: anywhere;
+  }
+}

@@ -214,9 +214,7 @@ export function cachePhoto(id, image) {
   photos.set(id, image);
 }
 export const link = (k) =>
-  location.origin +
-  location.pathname +
-  (stage ? "" : "?agendar") +
+  new URL(stage ? "./" : "./agendar/",document.baseURI).href +
   "#pedido=" +
   k;
 export function wa(phone, text) {

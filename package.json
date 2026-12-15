@@ -5,7 +5,7 @@
   "scripts": {
     "test": "node --test tests/*.test.js",
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && node scripts/pages-release.mjs",
     "preview": "vite preview",
     "test:e2e": "playwright test",
     "build:stage": "VITE_STAGE=true vite build",

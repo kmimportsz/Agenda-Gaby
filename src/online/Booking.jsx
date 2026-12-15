@@ -473,7 +473,7 @@ export default function Booking({ preview, close }) {
     history.replaceState(
       null,
       "",
-      location.pathname + (stage ? "" : "?agendar") + (k ? "#pedido=" + k : ""),
+      (stage ? location.pathname : new URL("./agendar/",document.baseURI).pathname) + (k ? "#pedido=" + k : ""),
     );
     setSecret(k);
     key.current = randomKey();
@@ -568,7 +568,7 @@ export default function Booking({ preview, close }) {
       <nav>
         <div className="frame between">
           <button
-            className="wordmark"
+            className={c.name.length > 10 ? "wordmark long-name" : "wordmark"}
             onClick={() => (preview ? next(0) : show("") || finish(false))}
           >
             {c.profile && <Photo id={c.profile} />}
