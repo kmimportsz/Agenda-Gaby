@@ -175,7 +175,12 @@ export function Desk({ desk, load, token, sync, pending }) {
         Solicitações {requests.length > 0 && <b>{requests.length}</b>}
         {!!missed && <i aria-label="Notificações novas" />}
       </button>
-      <a className="outline" href="?painel">
+      <a
+        className="outline"
+        href={
+          import.meta.env.VITE_STAGE === "supabase" ? "./painel/" : "?painel"
+        }
+      >
         <Settings2 size={17} />
         Painel Gaby
       </a>

@@ -126,6 +126,7 @@ try {
     .click();
   await a.getByText("Atendimento confirmado na agenda.").waitFor();
   await a.locator('dialog .round[aria-label="Fechar"]').click();
+  await button(a, "Agenda").click();
   await a.locator('input[aria-label="Ir para data"]').fill(day);
   await button(a, "Opções do atendimento").first().click();
   const message = new URL(

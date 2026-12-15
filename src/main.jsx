@@ -17,6 +17,10 @@ import './business.css';
 import {dayLabel,isDate,move,searchKey,sortRows,today,visibleRows} from './domain.js';
 import {loadAccess,useAgenda} from './store.js';
 
+const route = new URLSearchParams(location.search);
+const panelRoute = route.has('painel') || /\/painel\/(index.html)?$/.test(location.pathname);
+const adminRoute = panelRoute || route.has('agenda') || /\/agenda\/(index.html)?$/.test(location.pathname);
+const publicRoute = !adminRoute && (route.has('agendar') || stage);
 const nowTime=()=>new Intl.DateTimeFormat('en-GB',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date());
 function PrivateLink() {
   return <main className="login"><section className="panel login-panel">
@@ -68,7 +72,7 @@ function Agenda({access,closeAccess}) {
     <button className="button subtle" onClick={()=>void logout()}>Sair</button>
   </section></main>;
 
-  if(location.search==='?painel'&&state.role==='admin'&&state.ready) return <Panel token={access.token}/>;
+  if(panelRoute&&state.role==='admin'&&state.ready) return <Panel token={access.token}/>;
   return <main className="layout">
     {state.role==='admin'&&<Desk {...{desk,load,token:access.token,sync:store.sync,pending:state.pending}}/>}
     <Business orders={desk?.orders||[]} store={store} rows={rows} pending={state.pending}>
@@ -156,7 +160,7 @@ function App() {
     window.addEventListener('hashchange',hashChange);
     return()=>{active=false;window.removeEventListener('hashchange',hashChange);};
   },[]);
-  return <>{location.search!=="?painel"&&<Header/>}{access===undefined?<main className="login"><p role="status">Carregando…</p></main>:access?<Agenda key={access.id} access={access} closeAccess={()=>setAccess(null)}/>:<PrivateLink/>}</>;
+  return <>{!panelRoute&&<Header/>}{access===undefined?<main className="login"><p role="status">Carregando…</p></main>:access?<Agenda key={access.id} access={access} closeAccess={()=>setAccess(null)}/>:<PrivateLink/>}</>;
 }
-createRoot(document.getElementById('root')).render(location.search.includes("agendar")||stage&&!location.search&&!location.hash.includes("acesso=")?<Booking/>:<App/>);
-if(!stage&&import.meta.env.PROD&&'serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>{});
+createRoot(document.getElementById('root')).render(publicRoute?<Booking/>:<App/>);
+if(!publicRoute&&import.meta.env.VITE_STAGE!=='true'&&import.meta.env.PROD&&'serviceWorker' in navigator) navigator.serviceWorker.register(new URL('./sw.js',document.baseURI)).catch(()=>{});

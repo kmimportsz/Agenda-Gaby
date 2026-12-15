@@ -344,7 +344,7 @@ function Schedule({ c, set }) {
             <input
               type="checkbox"
               checked={!!h}
-              onChange={() => adjust("hours", i, h ? null : ["08:00", "18:00"])}
+              onChange={() => adjust("hours", i, h ? null : ["08:00", "22:00"])}
             />
             {weekdays[i]}
           </label>
@@ -541,7 +541,14 @@ export default function Panel({ token }) {
       <nav>
         <div className="frame between">
           <h2>Painel Gaby</h2>
-          <a className="outline" href="?agenda">
+          <a
+            className="outline"
+            href={
+              import.meta.env.VITE_STAGE === "supabase"
+                ? "./agenda/"
+                : "?agenda"
+            }
+          >
             <CalendarDays size={17} />
             Agenda
           </a>

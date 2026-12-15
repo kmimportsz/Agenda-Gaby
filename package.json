@@ -11,7 +11,7 @@
     "build:stage": "VITE_STAGE=true vite build",
     "stage": "node staging/server.mjs",
     "verify:online": "bash staging/test.sh",
-    "build:hml": "VITE_STAGE=supabase vite build"
+    "build:hml": "VITE_STAGE=supabase vite build && node scripts/pages-hml.mjs"
   },
   "repository": {
     "type": "git",

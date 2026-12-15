@@ -62,6 +62,23 @@ const a = { ...data, key: key() },
   b = { ...data, key: key() };
 assert((await run("slots", data)).includes("08:00"));
 await assert.rejects(run("book", { ...a, ids: ["s0", "s1"] }), /Revise/);
+assert.deepEqual(
+  desk.settings.hours,
+  Array.from({ length: 7 }, () => ["08:00", "22:00"]),
+);
+for (let n = 0; n < 7; n++) {
+  const daily = await run("slots", { ids: ["s0"], day: move(day, n) });
+  assert.deepEqual(
+    daily,
+    Array.from(
+      { length: 13 },
+      (_, i) => String(i + 8).padStart(2, "0") + ":00",
+    ),
+  );
+}
+for (const time of ["08:15", "08:30", "08:45", "24:00"]) {
+  await assert.rejects(run("book", { ...a, time }), /inteiro/);
+}
 let race = await Promise.allSettled([run("book", a), run("book", b)]);
 assert.equal(race.filter((x) => x.status === "fulfilled").length, 1);
 const first = race[0].status === "fulfilled" ? a : b;
@@ -153,11 +170,11 @@ await raw(
 assert.equal((await run("slots", data))[0], "08:00");
 assert.equal((await run("status", next)).state, "expired");
 assert.equal((await write("08:00"))[0].state, "saved");
-assert.equal((await run("slots", data))[0], "09:45");
+assert.equal((await run("slots", data))[0], "10:00");
 c.blocks = [{ from: day, to: day, start: "10:00", end: "11:30" }];
 c.profile = await admin("upload", { original: image, optimized: image });
 await publish();
-assert.equal((await run("slots", data))[0], "11:30");
+assert.equal((await run("slots", data))[0], "12:00");
 assert.equal(await run("photo", { id: c.profile }), image);
 await raw("select agenda_gaby.daily_backup()");
 await raw(
@@ -222,7 +239,7 @@ const rule = {
 const changeRule = (remove = false) =>
   rpc("gaby_link", { token, operation: "rule", payload: { rule, remove } });
 await changeRule();
-assert.equal((await run("slots", trial))[0], "11:15");
+assert.equal((await run("slots", trial))[0], "12:00");
 await changeRule(true);
 const promoID = await run("book", trial);
 const promo = await run("status", trial);
@@ -234,7 +251,7 @@ await assert.rejects(
 );
 await changeRule(true);
 await admin("accept", { id: promoID, starts: promo.starts });
-assert.equal((await run("slots", trial))[0], "10:30");
+assert.equal((await run("slots", { ...trial, key: undefined }))[0], "11:00");
 const agenda = await rpc("gaby_link", { token, operation: "snapshot" });
 const row = agenda.rows.find((r) => r.id === promoID);
 async function edit(base, patch) {
@@ -275,4 +292,31 @@ console.log(
   "OK: lead limits, proof of work, editor and anonymous denial, promotion, no gap, rule revalidation, admin reschedule + cancel, override, concurrency and throttling",
 );
 
+const fractionalDay = move(day, 14);
+await admin("override", {
+  day: fractionalDay,
+  time: "09:35",
+  name: "Fracionado",
+  authorize: true,
+});
+const h = await run("slots", { day: fractionalDay, ids: ["s0"] });
+assert(!h.includes("10:00") && !h.includes("11:00") && h.includes("12:00"));
+const freshDay = move(fractionalDay, 1);
+c.hours[from(freshDay).getDay()] = ["08:35", "15:30"];
+c.optimize = false;
+await publish();
+assert.deepEqual(await run("slots", { day: freshDay, ids: ["s0"] }), [
+  "09:00",
+  "10:00",
+  "11:00",
+  "12:00",
+  "13:00",
+  "14:00",
+]);
+c.hours[from(freshDay).getDay()] = null;
+await publish();
+assert.deepEqual(await run("slots", { day: freshDay, ids: ["s0"] }), []);
+console.log(
+  "OK: seven days 08-22, whole hours, fractional opening, administrative minutes and days off",
+);
 await pool.end();

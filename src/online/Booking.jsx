@@ -47,7 +47,7 @@ const states = {
   cancelled: "Cancelado",
   expired: "Reserva expirada",
 };
-const storage = "gaby.orders";
+const storage = stage ? "gaby.hml.orders" : "gaby.orders";
 function saved() {
   return JSON.parse(localStorage.getItem(storage) || "[]");
 }
@@ -62,25 +62,44 @@ function Times({ config, order, onNext, onWait }) {
     end = move(start, config.days);
   const [date, choose] = state(start),
     [month, setMonth] = state(monthStart(start)),
-    [slots, setSlots] = state(null),
+    [result, setResult] = state(null),
     [time, pick] = state(""),
     [err, error] = state(""),
     [reload, retry] = state(0);
   const query = JSON.stringify({ ...order, day: date });
+  const slots = result?.query === query ? result.times : null;
   useEffect(() => {
-    let live = true;
+    let live = true,
+      sequence = 0;
     error("");
-    setSlots(null);
+    setResult(null);
     pick("");
-    api("slots", JSON.parse(query))
-      .then((data) => {
-        if (live) setSlots(data);
-      })
-      .catch((e) => {
-        if (live) error(e.message);
-      });
+    async function refresh() {
+      const current = ++sequence;
+      try {
+        const data = await api("slots", JSON.parse(query));
+        if (!live || current !== sequence) return;
+        const times = data.filter((t) => /^([01]\d|2[0-3]):00$/.test(t));
+        setResult({ query, times });
+        pick((previous) => (times.includes(previous) ? previous : ""));
+        error("");
+      } catch (e) {
+        if (!live || current !== sequence) return;
+        setResult(null);
+        pick("");
+        error(e.message);
+      }
+    }
+    const tick = () => {
+      if (!document.hidden) refresh();
+    };
+    refresh();
+    const timer = setInterval(tick, 15000);
+    document.addEventListener("visibilitychange", tick);
     return () => {
       live = false;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", tick);
     };
   }, [query, reload]);
   const first = from(month).getDay(),
@@ -295,7 +314,7 @@ function Status({ secret, config, exit }) {
           </p>
           {pending && (
             <p>
-              O horário só será confirmado pela Gaby. Reserva válida até{" "}
+              Reserva válida até{" "}
               {new Date(o.expires).toLocaleString("pt-BR", {
                 timeZone: "America/Sao_Paulo",
                 dateStyle: "short",
@@ -317,7 +336,7 @@ function Status({ secret, config, exit }) {
                 Copiar chave Pix <Copy size={16} />
               </button>
               {o.hasReceipt ? (
-                <p>Comprovante enviado. Aguarde a conferência da Gaby.</p>
+                <p>Comprovante enviado para conferência.</p>
               ) : (
                 <label>
                   Enviar foto do comprovante
@@ -342,9 +361,7 @@ function Status({ secret, config, exit }) {
               )}
             </div>
           )}
-          {o.verified > 0 && (
-            <p>Sinal conferido por Gaby · {money(o.verified)}</p>
-          )}
+          {o.verified > 0 && <p>Sinal conferido · {money(o.verified)}</p>}
           {o.state === "confirmed" && (
             <p>
               {config.address} {config.care}
@@ -419,9 +436,17 @@ export default function Booking({ preview, close }) {
   const { task, busy, feedback, say } = useTask();
   useEffect(() => {
     if (preview) return;
-    document.title = "Agendamento Gaby";
-    const refresh = () => api("catalog").then(set);
+    document.title = "Agendamento";
+    const refresh = () =>
+      api("catalog").then((data) => {
+        document.title = "Agendamento · " + data.name;
+        set(data);
+        filter((active) =>
+          data.services.some((i) => i.category === active) ? active : "Todos",
+        );
+      });
     if (!c) task(refresh);
+    else if (!step && !modal && !secret) refresh().catch(() => {});
     const timer = setInterval(() => {
       if (!step && !modal && !secret) refresh().catch(() => {});
     }, 20000);
@@ -437,7 +462,7 @@ export default function Booking({ preview, close }) {
     history.replaceState(
       null,
       "",
-      location.pathname + "?agendar" + (k ? "#pedido=" + k : ""),
+      location.pathname + (stage ? "" : "?agendar") + (k ? "#pedido=" + k : ""),
     );
     setSecret(k);
     key.current = randomKey();
@@ -578,9 +603,7 @@ export default function Booking({ preview, close }) {
           <section className="box">
             <Heart />
             <h2>Você entrou na lista de espera</h2>
-            <p>
-              Se surgir uma vaga, a Gaby poderá falar com você pelo WhatsApp.
-            </p>
+            <p>Se surgir uma vaga, entraremos em contato pelo WhatsApp.</p>
             <button className="solid" onClick={() => finish(false)}>
               Voltar ao catálogo
             </button>
@@ -675,7 +698,7 @@ export default function Booking({ preview, close }) {
                 )}
                 {!c.open && (
                   <p className="pause">
-                    Agenda online pausada.{" "}
+                    Pedidos online pausados.{" "}
                     {stage ? "Homologação com dados ilustrativos." : ""}
                   </p>
                 )}
@@ -810,11 +833,7 @@ export default function Booking({ preview, close }) {
                     </p>
                     {summary}
                     <p>{c.policy}</p>
-                    <p>
-                      {time
-                        ? "A solicitação depende da aprovação da Gaby."
-                        : "A lista de espera não reserva um horário."}
-                    </p>
+                    {!time && <p>A lista de espera não reserva um horário.</p>}
                     {(!c.open || preview) && (
                       <p className="feedback">
                         Envio desativado.{" "}
@@ -839,10 +858,6 @@ export default function Booking({ preview, close }) {
           </>
         )}
         {feedback}
-        <div className="endnote">
-          <Mark />
-          {c.name} · {c.subtitle}
-        </div>
       </main>
       {modal && (
         <Sheet
@@ -913,9 +928,6 @@ export default function Booking({ preview, close }) {
                   <p>{c.care}</p>
                 </>
               )}
-              <a className="outline" href="?agenda">
-                Acesso da Gaby
-              </a>
             </>
           )}
         </Sheet>

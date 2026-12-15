@@ -6,8 +6,10 @@ export default defineConfig({
   plugins:[{
     name:'agenda-offline',
     generateBundle(_,bundle) {
-      const assets=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png',...Object.keys(bundle).map(file=>'./'+file)];
-      const cache='agenda-gaby-'+createHash('sha256').update(assets.join('|')).digest('hex').slice(0,16);
+      const hml=process.env.VITE_STAGE==='supabase';
+      const ns=hml?'gaby-hml-':'agenda-gaby-';
+      const assets=[...(hml?['./agenda/','./painel/','./capa.webp','./catalogo.webp']:[]),'./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png',...Object.keys(bundle).map(file=>'./'+file)];
+      const cache=ns+createHash('sha256').update(assets.join('|')).digest('hex').slice(0,16);
       this.emitFile({type:'asset',fileName:'sw.js',source:`
 const CACHE = ${JSON.stringify(cache)};
 const FILES = ${JSON.stringify(assets)};
@@ -16,17 +18,17 @@ self.addEventListener('push', event => event.waitUntil(self.registration.showNot
 })));
 self.addEventListener('notificationclick', event => {
  event.notification.close();
- event.waitUntil(self.clients.openWindow(new URL('?agenda',self.registration.scope).href));
+ event.waitUntil(self.clients.openWindow(new URL('${hml?'./agenda/':'?agenda'}',self.registration.scope).href));
 });
 self.addEventListener('install', event => event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES))));
-self.addEventListener('activate', event => event.waitUntil(caches.keys().then(names => Promise.all(names.filter(name => name.startsWith('agenda-gaby-') && name !== CACHE).map(name => caches.delete(name))))));
+self.addEventListener('activate', event => event.waitUntil(caches.keys().then(names => Promise.all(names.filter(name => name.startsWith('${ns}') && name !== CACHE).map(name => caches.delete(name))))));
 self.addEventListener('fetch', event => {
   const request = event.request;
   if (request.method === 'POST' && request.url === new URL('share-message',self.registration.scope).href) {
     event.respondWith((async () => {
       const data = await request.formData();
       const message = [data.get('title'),data.get('text'),data.get('url')].filter(value => typeof value === 'string' && value.trim()).join('\\n').slice(0,5000);
-      const target = new URL('./',self.registration.scope);
+      const target = new URL('${hml?'./agenda/':'./'}',self.registration.scope);
       target.hash = new URLSearchParams({mensagem:message}).toString();
       return Response.redirect(target.href,303);
     })());
@@ -34,7 +36,7 @@ self.addEventListener('fetch', event => {
   }
   if (request.method !== 'GET' || new URL(request.url).origin !== location.origin) return;
   if (request.mode === 'navigate') {
-    event.respondWith(fetch(request).catch(() => caches.open(CACHE).then(cache => cache.match(new URL('index.html',self.registration.scope),{ignoreVary:true}))));
+    event.respondWith(fetch(request).catch(() => caches.open(CACHE).then(cache => cache.match(request,{ignoreSearch:true,ignoreVary:true}).then(hit=>hit||cache.match(new URL('index.html',self.registration.scope),{ignoreVary:true})))));
     return;
   }
   if (FILES.some(path => new URL(path, self.registration.scope).href === request.url)) {
