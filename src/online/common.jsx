@@ -57,6 +57,15 @@ export async function api(op, p = {}, token) {
     },
   );
   const result = await response.json();
+  if (!stage && response.status === 404 && result.code === "PGRST202") {
+    if (op === "catalog") return {
+      name: "Rainhas Glow Up", subtitle: "Lash & Brow Studio",
+      intro: "Realce sua beleza natural com um olhar único.",
+      color: "#ae4766", open: false, services: [], days: 60,
+      policy: "Pedidos online temporariamente indisponíveis.",
+    };
+    throw Error("Conexão com o agendamento indisponível. Tente novamente em instantes.");
+  }
   if (!response.ok)
     throw Error(
       ["P0001", "42501"].includes(result.code)

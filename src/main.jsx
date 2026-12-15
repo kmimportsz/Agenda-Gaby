@@ -36,7 +36,7 @@ function PrivateLink() {
 
 function Agenda({access,closeAccess}) {
   const [state,store]=useAgenda(access);
-  const [desk,load]=useDesk(state.ready&&!state.denied&&state.role==='admin',access.token);
+  const [desk,load]=useDesk(!panelRoute&&state.ready&&!state.denied&&state.role==='admin',access.token);
   const [day,setDay]=useState(today);
   const [month,setMonth]=useState(today);
   const [now,setNow]=useState(nowTime);
