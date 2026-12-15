@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
+import { draftVault } from "./drafts.js";
 import {
   ArrowDown,
   ArrowUp,
@@ -135,12 +136,14 @@ function Upload({ id, title, set, admin, index }) {
     </div>
   );
 }
-function Catalog({ c, set, admin }) {
-  const [index, edit] = useState(null),
-    [item, draft] = useState(null);
+function Catalog({ c, set, admin, editor, setEditor }) {
+  const index = editor?.index ?? null, item = editor?.item ?? null;
+  const edit = index => setEditor(previous => ({ index, item: previous?.item ?? null }));
+  const draft = item => setEditor(previous => item ? { index: previous?.index, item } : null);
   const list = c.services;
   function modify(k, v) {
-    draft({ ...item, [k]: v });
+    setEditor(previous => previous?.item?.id === item.id
+      ? { ...previous, item: { ...previous.item, [k]: v } } : previous);
   }
   function change(i, delta) {
     const a = list.slice();
@@ -484,32 +487,82 @@ export default function Panel({ token }) {
     [rev, version] = useState(0),
     [preview, view] = useState(false),
     [section, choose] = useState(0),
-    [dirty, mark] = useState(false);
+    [dirty, mark] = useState(false),
+    [editor, setEditor] = useState(null),
+    [draftConflict, setDraftConflict] = useState(null),
+    [draftStatus, setDraftStatus] = useState("");
+  const vault = useRef(null), writes = useRef(Promise.resolve());
   const { task, feedback, busy, say } = useTask();
   const admin = (op, p) => api("admin." + op, p, token);
-  useEffect(() => {
-    document.title = "Painel Gaby";
+  function load() {
     task(async () => {
       const d = await admin("desk");
-      update(d.settings);
+      let saved = null;
+      try {
+        const v = await draftVault(token, stage ? "hml" : "prod");
+        saved = await v.load();
+        vault.current = v;
+      } catch {
+        vault.current = null;
+        setDraftStatus("Não foi possível abrir o rascunho local. Publique antes de sair.");
+      }
       version(d.revision);
+      if (saved && saved.revision === d.revision) {
+        update(saved.settings);
+        mark(!!saved.dirty);
+        setEditor(saved.editor || null);
+        setDraftStatus("Rascunho recuperado neste dispositivo.");
+      } else {
+        update(d.settings);
+        if (saved) setDraftConflict(saved);
+      }
     });
+  }
+  useEffect(() => {
+    document.title = "Painel Gaby";
+    load();
   }, []);
   useEffect(() => {
-    if (!dirty) return;
+    if (!c || !vault.current || draftConflict) return;
+    const v = vault.current;
+    const pending = dirty || !!editor;
+    const value = { revision: rev, settings: c, dirty, editor };
+    if (pending) setDraftStatus("Salvando rascunho neste dispositivo…");
+    writes.current = writes.current.catch(() => {}).then(async () => {
+      if (pending) {
+        await v.save(value);
+        setDraftStatus("Rascunho salvo neste dispositivo.");
+      } else {
+        v.clear();
+        setDraftStatus("");
+      }
+    }).catch(e => setDraftStatus(e.message || "Falha ao salvar rascunho."));
+  }, [c, rev, dirty, editor, draftConflict]);
+  function resolveDraft(restore) {
+    if (restore && !confirm("O catálogo foi alterado em outro acesso. Restaurar o rascunho para revisão pode substituir configurações mais recentes se você publicar. Continuar?")) return;
+    if (restore) {
+      update(draftConflict.settings);
+      mark(true);
+      setEditor(draftConflict.editor || null);
+    }
+    setDraftConflict(null);
+  }
+  useEffect(() => {
+    if (!dirty && !editor && !draftConflict) return;
     function warn(e) {
       e.preventDefault();
       e.returnValue = "";
     }
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  }, [dirty, editor, draftConflict]);
   function set(k, v) {
     mark(true);
     say("");
-    update({ ...c, [k]: v });
+    update(previous => ({ ...previous, [k]: v }));
   }
   function publish() {
+    if (draftConflict || editor || busy) return;
     if (
       !confirm(
         c.open
@@ -555,9 +608,9 @@ export default function Panel({ token }) {
         </div>
       </nav>
       {!c ? (
-        <div className="box">{feedback}</div>
+        <div className="box">{feedback}<button className="outline" disabled={busy} onClick={load}>Tentar novamente</button></div>
       ) : (
-        <div className="workspace">
+        <div className="workspace" inert={busy || !!draftConflict}>
           <aside>
             <div className="statusCard">
               <strong>{c.name}</strong>
@@ -592,7 +645,7 @@ export default function Panel({ token }) {
               <small>Homologação privada · Use apenas dados de teste.</small>
             )}
             {section === 0 ? (
-              <Catalog {...{ c, set, admin }} />
+              <Catalog {...{ c, set, admin, editor, setEditor }} />
             ) : section === 1 ? (
               <>
                 <h3>Identidade visual</h3>
@@ -650,11 +703,20 @@ export default function Panel({ token }) {
       {c && (
         <div className="savebar">
           {feedback}
+          {draftConflict && <div className="feedback" role="alert">
+            Existe um rascunho de uma versão anterior. Revise antes de publicar.
+            <div className="tools">
+              <button className="outline" onClick={() => resolveDraft(true)}>Revisar rascunho</button>
+              <button className="outline" onClick={() => { if (confirm("Descartar o rascunho deste dispositivo?")) resolveDraft(false); }}>Descartar rascunho</button>
+            </div>
+          </div>}
+          {draftStatus && <small role="status">{draftStatus}</small>}
           <div className="between">
             <label className="tick">
               <input
                 type="checkbox"
                 checked={c.open}
+                disabled={busy || !!draftConflict}
                 onChange={() => set("open", !c.open)}
               />
               Agendamento online
@@ -662,6 +724,7 @@ export default function Panel({ token }) {
             <div className="tools">
               <button
                 className="outline"
+                disabled={busy || !!draftConflict || !!editor}
                 onClick={() => {
                   view(true);
                   window.scrollTo(0, 0);
@@ -672,7 +735,7 @@ export default function Panel({ token }) {
               </button>
               <button
                 className="solid"
-                disabled={busy || !dirty}
+                disabled={busy || !dirty || !!draftConflict || !!editor}
                 onClick={publish}
               >
                 Publicar
