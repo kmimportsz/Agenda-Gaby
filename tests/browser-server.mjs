@@ -58,7 +58,7 @@ createServer(async(req,res)=>{
         reason:[...db.rows.values()].some(r=>r.day===slot.day&&r.time===slot.time&&r.status!=='cancelled'&&!r.deleted_at)?'Horário ocupado':null})));
       return reply([]);
     }
-    const file=resolve(dist,'.'+(path==='/'?'/index.html':path));
+    const file=resolve(dist,'.'+(path.endsWith('/')?path+'index.html':path));
     if(!file.startsWith(dist+sep))return reply(null,404);
     const bytes=await readFile(file);
     res.writeHead(200,{'Content-Type':mime[extname(file)]||'application/octet-stream'});
