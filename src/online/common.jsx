@@ -20,13 +20,30 @@ export const randomKey = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(32)), (n) =>
     n.toString(16).padStart(2, "0"),
   ).join("");
+const prefix =
+  import.meta.env.VITE_STAGE === "supabase" ? "gaby_hml_" : "gaby_";
+export const deliveryUrl =
+  endpoint + "/functions/v1/" + (stage ? "gaby-push-hml" : "gaby-push");
+async function dispatch(ticket) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetch(deliveryUrl, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain" },
+        body: JSON.stringify({ ticket }),
+        keepalive: true,
+        signal: AbortSignal.timeout(10000),
+      });
+      if (res.status < 500) return;
+    } catch {}
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+  }
+}
 export async function api(op, p = {}, token) {
+  const submit =
+    !local && ["book", "wait", "change", "receipt", "cancel"].includes(op);
   const response = await fetch(
-    endpoint +
-      "/rest/v1/rpc/" +
-      (import.meta.env.VITE_STAGE === "supabase"
-        ? "gaby_hml_online"
-        : "gaby_online"),
+    endpoint + "/rest/v1/rpc/" + prefix + (submit ? "submit" : "online"),
     {
       method: "POST",
       headers: {
@@ -46,6 +63,10 @@ export async function api(op, p = {}, token) {
         ? result.message
         : "Não foi possível concluir. Confira os dados e tente novamente.",
     );
+  if (submit) {
+    if (result.ticket) void dispatch(result.ticket);
+    return result.result;
+  }
   return result;
 }
 const photos = new Map();

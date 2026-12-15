@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Bell, Settings2, MessageCircle, Check } from "lucide-react";
 import {
   api,
+  deliveryUrl,
   Sheet,
   when,
   label,
@@ -83,12 +84,16 @@ async function subscribe(admin) {
     throw Error(
       "No iPhone, adicione a Agenda à Tela de Início e abra pelo ícone.",
     );
-  const key = import.meta.env.VITE_VAPID_PUBLIC_KEY;
-  if (!key)
-    throw Error("O envio push ainda não foi configurado neste ambiente.");
   if ((await Notification.requestPermission()) !== "granted")
     throw Error("Permita as notificações nos ajustes.");
-  const ready = await navigator.serviceWorker.ready;
+  const key =
+    import.meta.env.VITE_VAPID_PUBLIC_KEY ||
+    (await (await fetch(deliveryUrl)).json()).publicKey;
+  if (!key) throw Error("Não foi possível obter a chave de notificações.");
+  const ready = await navigator.serviceWorker.getRegistration(document.baseURI);
+  if (!ready?.active || ready.scope !== new URL("./", document.baseURI).href)
+    throw Error("Abra a Agenda pelo ícone e tente novamente.");
+
   const sub =
     (await ready.pushManager.getSubscription()) ||
     (await ready.pushManager.subscribe({

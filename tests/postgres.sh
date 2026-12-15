@@ -32,3 +32,4 @@ docker exec -i "$container" psql -U postgres -q -v ON_ERROR_STOP=1 < tests/waitl
 
 docker exec -i "$container" psql -U postgres -q -v ON_ERROR_STOP=1 < supabase/migrations/*_online_agenda.sql
 docker exec -i "$container" psql -U postgres -q -v ON_ERROR_STOP=1 < supabase/migrations/*_horarios_inteiros.sql
+docker exec -i "$container" psql -U postgres -q -v ON_ERROR_STOP=1 < supabase/migrations/*_push_queue.sql

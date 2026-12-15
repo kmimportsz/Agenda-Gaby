@@ -83,6 +83,11 @@ let race = await Promise.allSettled([run("book", a), run("book", b)]);
 assert.equal(race.filter((x) => x.status === "fulfilled").length, 1);
 const first = race[0].status === "fulfilled" ? a : b;
 const id = await run("book", first);
+const deliveryRetry = await raw(
+  "select public.gaby_submit('book',$1) as response",
+  [prove(first)],
+);
+assert.equal(deliveryRetry[0].response.ticket, null);
 assert.equal((await admin("desk")).orders.length, 1);
 let slots = await run("slots", data);
 assert.equal(slots[0], "11:00");
@@ -127,7 +132,10 @@ assert.equal(
   (await raw("select time from agenda_gaby.rows"))[0].time,
   "11:00:00",
 );
-await run("wait", a);
+const posted = await raw("select public.gaby_submit('wait',$1) as response", [
+  prove(a),
+]);
+assert.match(posted[0].response.ticket, /^[a-f0-9-]{36}$/);
 assert.equal((await raw("select * from agenda_gaby.waitlist")).length, 1);
 c.services[0].price = 190;
 c.services[0].deposit = 50;
