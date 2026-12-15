@@ -59,10 +59,12 @@ function createAgenda({token,id}) {
   const prefix = 'agenda-gaby:link:'+id+':';
   const cacheKey = prefix+'cache';
   const queuePrefix = prefix+'op:';
+  const validRow = r => typeof r?.id==='string' && typeof r.day==='string' && typeof r.name==='string' && typeof r.time==='string';
+  const validSnapshot = value => Array.isArray(value?.rows)&&value.rows.every(validRow)&&Array.isArray(value.rules)&&value.rules.every(Boolean);
   function readSnapshot(raw) {
     try {
       const value=JSON.parse(raw);
-      return Array.isArray(value?.rows)&&value.rows.every(r=>typeof r?.id==='string' && typeof r.day==='string' && typeof r.name==='string' && typeof r.time==='string') && Array.isArray(value.rules)&&value.rules.every(Boolean)?value:null;
+      return validSnapshot(value)?value:null;
     } catch {return null;}
   }
   let snapshot = readSnapshot(storage?.getItem(cacheKey));
@@ -91,7 +93,11 @@ function createAgenda({token,id}) {
     const rows = new Map((snapshot?.rows||[]).map(row=>[row.id,row]));
     for (const op of operations.filter(op=>!op.conflict)) {
       for (const entry of op.entries) {
-        rows.set(entry.id,{id:entry.id,status:'pending',completed_at:null,deleted_at:null,...rows.get(entry.id),...entry.patch});
+        // A partial pending edit can outlive its server row or cached snapshot.
+        // Use the saved base to reconstruct it, and never render an incomplete row.
+        const row={status:'pending',completed_at:null,deleted_at:null,...(rows.get(entry.id)||entry.base),...entry.patch,id:entry.id};
+        if(validRow(row)) rows.set(entry.id,row);
+        else damaged=true;
       }
     }
     return {rows:[...rows.values()],rules:snapshot?.rules||[],role:snapshot?.role,hasCache:!!snapshot,status,ready,denied,
@@ -141,6 +147,7 @@ function createAgenda({token,id}) {
     const request=++lastRefresh;
     const result=await rpc('snapshot');
     if (request!==lastRefresh) return;
+    if (!validSnapshot(result)) throw new Error('Resposta inválida da agenda. A última versão local foi preservada.');
     if (!running) return;
     try {
       if(storage) {
@@ -198,7 +205,10 @@ function createAgenda({token,id}) {
     if (event.key===accessKey&&event.oldValue===token&&!event.newValue) {
       running=false;denied=true;snapshot=null;emit();return;
     }
-    if (event.key===cacheKey) {snapshot=readSnapshot(event.newValue);emit();}
+    if (event.key===cacheKey) {
+      const next=readSnapshot(event.newValue);
+      if(next) {snapshot=next;emit();}
+    }
     if (event.key?.startsWith(queuePrefix)) {emit();schedule(800);}
   }
   function start(render) {
