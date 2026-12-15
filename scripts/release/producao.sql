@@ -742,7 +742,7 @@ do $check$ declare j jsonb; a jsonb; t text; begin
  end $check$;
 
 notify pgrst,'reload schema';
-create temporary table entrega_privada(link text) on commit drop;
+-- Chave limitada à transação, sem tabela temporária.
 do $test$
 declare k text:=encode(extensions.gen_random_bytes(32),'hex'); c jsonb; d jsonb; a jsonb;
 begin
@@ -752,12 +752,12 @@ begin
  a:=public.gaby_link(k,'snapshot','{}');
  if (c->>'name'='Rainhas Glow Up' and c->>'open'='false' and d->'settings'->>'name'=c->>'name' and d->'revision'=c->'revision' and a->>'role'='admin' and jsonb_array_length(a->'rows')=(select count(*) from agenda_gaby.rows where deleted_at is null or deleted_at>now()-interval '30 days')) is not true then raise exception 'Falha de integração'; end if;
  begin perform public.gaby_online('admin.desk','{}',null);raise exception 'Falha de proteção';exception when insufficient_privilege then null;end;
- insert into entrega_privada values('https://kmimportsz.github.io/Agenda-Gaby/painel/#acesso='||k);
+ perform set_config('gaby_release.access',k,true);
 end $test$;
 with mes as (select date_trunc('month',now() at time zone 'America/Sao_Paulo')::date m),
 ativos as (select r.id,r.name,f.price,f.received,f.estimated,coalesce(g.ticket,160) ticket from mes join agenda_gaby.rows r on r.day>=m and r.day<m+interval '1 month' left join agenda_gaby.appointment_finance f on f.appointment_id=r.id left join agenda_gaby.month_goals g on g.month=m where r.deleted_at is null and r.status<>'cancelled' and trim(r.name)<>'')
-select link as link_privado_nao_compartilhar,(select count(*) from agenda_gaby.rows) atendimentos,(select count(*) from agenda_gaby.history) historico,m mes,
+select 'https://kmimportsz.github.io/Agenda-Gaby/painel/#acesso='||current_setting('gaby_release.access') as link_privado_nao_compartilhar,(select count(*) from agenda_gaby.rows) atendimentos,(select count(*) from agenda_gaby.history) historico,m mes,
 coalesce(g.other_revenue,0)+coalesce((select sum(received) from ativos),0)+coalesce((select sum(signal_received) from agenda_gaby.waitlist where deleted_at is null and status not in ('withdrawn','confirmed') and preferred_day>=m and preferred_day<m+interval '1 month'),0) recebido,
 coalesce(g.other_revenue,0)+coalesce((select sum(case when price is not null and not estimated then price else greatest(ticket,coalesce(received,0)) end) from ativos a where (price is not null or lower(trim(name)) not in ('minha unha','minhas unhas')) and not exists(select from agenda_gaby.waitlist w where w.appointment_id=a.id and (w.deleted_at is not null or w.status='withdrawn'))),0) previsto
-from entrega_privada cross join mes left join agenda_gaby.month_goals g on g.month=m;
+from mes left join agenda_gaby.month_goals g on g.month=m;
 commit;

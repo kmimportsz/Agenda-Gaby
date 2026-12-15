@@ -3,6 +3,7 @@ import {defineConfig} from 'vite';
 
 export default defineConfig({
   base:'./',
+  build:{target:'safari15'},
   plugins:[{
     name:'agenda-offline',
     generateBundle(_,bundle) {
@@ -20,7 +21,7 @@ self.addEventListener('notificationclick', event => {
  event.notification.close();
  event.waitUntil(self.clients.openWindow(new URL('${hml?'./agenda/':'?agenda'}',self.registration.scope).href));
 });
-self.addEventListener('install', event => event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES))));
+self.addEventListener('install', event => event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES.map(path=>new Request(new URL(path,self.registration.scope),{cache:"reload"}))))));
 self.addEventListener('activate', event => event.waitUntil(caches.keys().then(names => Promise.all(names.filter(name => name.startsWith('${ns}') && name !== CACHE).map(name => caches.delete(name))))));
 self.addEventListener('fetch', event => {
   const request = event.request;
@@ -36,7 +37,7 @@ self.addEventListener('fetch', event => {
   }
   if (request.method !== 'GET' || new URL(request.url).origin !== location.origin) return;
   if (request.mode === 'navigate') {
-    event.respondWith(fetch(request).catch(() => caches.open(CACHE).then(cache => cache.match(request,{ignoreSearch:true,ignoreVary:true}).then(hit=>hit||cache.match(new URL('index.html',self.registration.scope),{ignoreVary:true})))));
+    event.respondWith(fetch(request,{cache:"no-store"}).catch(() => caches.open(CACHE).then(cache => cache.match(request,{ignoreSearch:true,ignoreVary:true}).then(hit=>hit||cache.match(new URL('index.html',self.registration.scope),{ignoreVary:true})))));
     return;
   }
   if (FILES.some(path => new URL(path, self.registration.scope).href === request.url)) {

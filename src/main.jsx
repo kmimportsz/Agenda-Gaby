@@ -166,5 +166,10 @@ function App() {
   },[]);
   return <>{!panelRoute&&<Header/>}{access===undefined?<main className="login"><p role="status">Carregando…</p></main>:access?<Agenda key={access.id} access={access} closeAccess={()=>setAccess(null)}/>:<PrivateLink/>}</>;
 }
-createRoot(document.getElementById('root')).render(publicRoute?<Booking/>:<App/>);
+class Recovery extends React.Component {
+  state={failed:false};
+  static getDerivedStateFromError(){return {failed:true};}
+  render(){return this.state.failed?<main className="login"><section className="panel login-panel"><p>Não foi possível abrir esta página.</p><button className="button primary" onClick={()=>window.recoverGaby()}>Recarregar</button></section></main>:this.props.children;}
+}
+createRoot(document.getElementById('root')).render(<Recovery>{publicRoute?<Booking/>:<App/>}</Recovery>);
 if(!publicRoute&&import.meta.env.VITE_STAGE!=='true'&&import.meta.env.PROD&&'serviceWorker' in navigator) navigator.serviceWorker.register(new URL('./sw.js',document.baseURI)).catch(()=>{});

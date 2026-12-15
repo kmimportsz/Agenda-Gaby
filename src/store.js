@@ -44,7 +44,13 @@ function createAgenda({token,id}) {
   const prefix = 'agenda-gaby:link:'+id+':';
   const cacheKey = prefix+'cache';
   const queuePrefix = prefix+'op:';
-  let snapshot = JSON.parse(localStorage.getItem(cacheKey)||'null');
+  function readSnapshot(raw) {
+    try {
+      const value=JSON.parse(raw);
+      return Array.isArray(value?.rows)&&Array.isArray(value?.rules)?value:null;
+    } catch {return null;}
+  }
+  let snapshot = readSnapshot(localStorage.getItem(cacheKey));
   let listener = ()=>{};
   let status = 'Sincronização pendente';
   let ready = false;
@@ -168,7 +174,7 @@ function createAgenda({token,id}) {
     if (event.key===accessKey&&event.oldValue===token&&!event.newValue) {
       running=false;denied=true;snapshot=null;emit();return;
     }
-    if (event.key===cacheKey) {snapshot=JSON.parse(event.newValue||'null');emit();}
+    if (event.key===cacheKey) {snapshot=readSnapshot(event.newValue);emit();}
     if (event.key?.startsWith(queuePrefix)) {emit();schedule(800);}
   }
   function start(render) {

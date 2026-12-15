@@ -12,5 +12,16 @@
     <title>Agenda Gaby</title>
     <meta name="description" content="Agenda privada de atendimentos da Gaby.">
   </head>
-  <body><div id="root"></div><script type="module" src="/src/main.jsx"></script></body>
+  <body><div id="root"><div id="boot" style="padding:3rem 1rem;text-align:center;font:16px system-ui;color:#74394c">Carregando…</div></div>
+  <script>
+    window.recoverGaby=function(){
+      var url=new URL(location.href);
+      url.searchParams.set('atualizar',Date.now());
+      location.replace(url.href);
+    };
+    setTimeout(function(){
+      var boot=document.getElementById('boot');
+      if(boot)boot.innerHTML='A página demorou para abrir. <button style="padding:14px" onclick="recoverGaby()">Tentar novamente</button>';
+    },8000);
+  </script><script type="module" src="/src/main.jsx"></script></body>
 </html>
