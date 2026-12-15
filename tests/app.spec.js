@@ -160,7 +160,8 @@ test('sem link ou com token inválido não há acesso e a revogação bloqueia u
   const page=await context.newPage();
   await page.goto('/');
   await expect(page.getByRole('heading',{name:'Link exclusivo'})).toBeVisible();
-  await expect(page.locator('input')).toHaveCount(0);
+  await expect(page.getByLabel('Nome do atendimento')).toHaveCount(0);
+  await expect(page.getByLabel('Link privado ou chave de acesso')).toBeVisible();
   await page.goto('/#acesso='+randomBytes(32).toString('hex'));
   await expect(page.getByRole('heading',{name:'Acesso restrito'})).toBeVisible();
   await login(page,db.account);
@@ -334,4 +335,20 @@ test('armazenamento que falha durante o uso não derruba a agenda',async({page})
   await expect(page.getByRole('navigation',{name:'Áreas da agenda'})).toBeVisible();
   await page.evaluate(()=>window.restoreAgendaKeys());
   await expect(page.getByText('Tudo salvo ✓')).toBeVisible({timeout:15000});
+});
+
+test('autoriza novo dispositivo colando link privado sem depender do fragmento',async({page})=>{
+  const db=database();await db.register();
+  await page.goto('/');
+  const field=page.getByLabel('Link privado ou chave de acesso');
+  await field.fill('https://kmimportsz.github.io/Agenda-Gaby/');
+  await page.getByRole('button',{name:'Entrar na agenda'}).click();
+  await expect(page.getByRole('alert')).toContainText('chave de 64 caracteres');
+  await field.fill('https://kmimportsz.github.io/Agenda-Gaby/#acesso='+db.account);
+  await page.getByRole('button',{name:'Entrar na agenda'}).click();
+  await expect(page.getByRole('navigation',{name:'Áreas da agenda'})).toBeVisible();
+  await expect(page.getByText('Tudo salvo ✓')).toBeVisible();
+  expect(new URL(page.url()).hash).toBe('');
+  await page.reload();
+  await expect(page.getByRole('navigation',{name:'Áreas da agenda'})).toBeVisible();
 });

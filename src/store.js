@@ -10,16 +10,26 @@ const db = createClient(url,key,{auth:{persistSession:false,autoRefreshToken:fal
 const hml = import.meta.env.VITE_STAGE==='supabase';
 const accessKey = hml?'agenda-gaby-hml-link':'agenda-gaby-private-link';
 
-export async function loadAccess() {
+// A messaging app can strip URL fragments. Accept the same private credential manually.
+export function parseAccess(value) {
+  const text=String(value||'').trim();
+  if (/^[0-9a-f]{64}$/i.test(text)) return text.toLowerCase();
+  const match=text.match(/#(?:[^#]*&)?acesso=([0-9a-f]{64})(?=$|[&?])/i);
+  return match?match[1].toLowerCase():null;
+}
+export async function loadAccess(manual) {
   const fragment=new URLSearchParams(location.hash.slice(1));
-  const incoming=fragment.get('acesso')?.trim().replace(/\?utm_source=chatgpt\.com$/i,'');
-  const storage=deviceStorage();
-
-  const token=incoming??storage?.getItem(accessKey);
-  if (!token||!/^[0-9a-f]{64}$/.test(token)) return null;
+  let stored=null;
+  if(manual===undefined&&!fragment.has('acesso')) {
+    try {stored=deviceStorage()?.getItem(accessKey);} catch {}
+  }
+  const token=manual!==undefined?parseAccess(manual):fragment.has('acesso')?parseAccess(location.hash):parseAccess(stored);
+  if(!token) return null;
   const bytes=Uint8Array.from(token.match(/../g),byte=>parseInt(byte,16));
-  const digest=await crypto.subtle.digest('SHA-256',bytes);
-  const id=Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
+  let digest;
+  try {digest=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));}
+  catch {const {sha256}=await import('@noble/hashes/sha2.js');digest=sha256(bytes);}
+  const id=Array.from(digest,byte=>byte.toString(16).padStart(2,'0')).join('');
   return {token,id};
 }
 

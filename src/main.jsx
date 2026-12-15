@@ -26,11 +26,29 @@ const panelRoute = route.has('painel') || /\/painel\/(index.html)?$/.test(locati
 const adminRoute = panelRoute || route.has('agenda') || /\/agenda\/(index.html)?$/.test(location.pathname);
 const publicRoute = !adminRoute && (route.has('agendar') || /\/agendar\/(index\.html)?$/.test(location.pathname) || stage);
 const nowTime=()=>new Intl.DateTimeFormat('en-GB',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date());
-function PrivateLink() {
+function PrivateLink({onAccess}) {
+  const [value,setValue]=useState('');
+  const [error,setError]=useState('');
+  const [busy,setBusy]=useState(false);
+  async function submit(event) {
+    event.preventDefault();
+    setError('');setBusy(true);
+    try {
+      const access=await loadAccess(value);
+      if(!access) {setError('Cole o link privado completo ou a chave de 64 caracteres.');return;}
+      setValue('');onAccess(access);
+    } catch {setError('Não foi possível preparar o acesso. Tente novamente.');}
+    finally {setBusy(false);}
+  }
   return <main className="login"><section className="panel login-panel">
     <div className="lock-mark"><Icon name="lock" size={24}/></div>
     <h2>Link exclusivo</h2>
-    <p>Abra o link privado da Agenda Gaby para acessar sua agenda.</p>
+    <p>{onAccess?'Cole seu link privado ou a chave de acesso. Você só precisa autorizar este navegador uma vez.':'Este painel exige acesso de administrador.'}</p>
+    {onAccess&&<form onSubmit={submit} className="business-form">
+      <label>Link privado ou chave de acesso<input type="password" value={value} onChange={e=>setValue(e.target.value)} autoComplete="off" autoCapitalize="none" spellCheck={false} required placeholder="Cole seu acesso aqui"/></label>
+      {error&&<p role="alert" className="warning">{error}</p>}
+      <button type="submit" className="button primary" disabled={busy||!value.trim()}>{busy?'Verificando…':'Entrar na agenda'}</button>
+    </form>}
   </section></main>;
 }
 
@@ -164,7 +182,7 @@ function App() {
     window.addEventListener('hashchange',hashChange);
     return()=>{active=false;window.removeEventListener('hashchange',hashChange);};
   },[]);
-  return <>{!panelRoute&&<Header/>}{access===undefined?<main className="login"><p role="status">Carregando…</p></main>:access?<Agenda key={access.id} access={access} closeAccess={()=>setAccess(null)}/>:<PrivateLink/>}</>;
+  return <>{!panelRoute&&<Header/>}{access===undefined?<main className="login"><p role="status">Carregando…</p></main>:access?<Agenda key={access.id} access={access} closeAccess={()=>setAccess(null)}/>:<PrivateLink onAccess={setAccess}/>}</>;
 }
 class Recovery extends React.Component {
   state={failed:false,code:'GABY-UI'};
