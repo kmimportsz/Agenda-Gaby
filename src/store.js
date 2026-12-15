@@ -1,3 +1,4 @@
+import {deviceStorage,deadline} from './compat.js';
 import {useEffect,useState} from 'react';
 import {createClient} from '@supabase/supabase-js';
 
@@ -11,9 +12,10 @@ const accessKey = hml?'agenda-gaby-hml-link':'agenda-gaby-private-link';
 
 export async function loadAccess() {
   const fragment=new URLSearchParams(location.hash.slice(1));
-  const incoming=fragment.get('acesso');
-  if (incoming!==null) history.replaceState(history.state,'',location.pathname+location.search);
-  const token=incoming??localStorage.getItem(accessKey);
+  const incoming=fragment.get('acesso')?.trim().replace(/\?utm_source=chatgpt\.com$/i,'');
+  const storage=deviceStorage();
+
+  const token=incoming??storage?.getItem(accessKey);
   if (!token||!/^[0-9a-f]{64}$/.test(token)) return null;
   const bytes=Uint8Array.from(token.match(/../g),byte=>parseInt(byte,16));
   const digest=await crypto.subtle.digest('SHA-256',bytes);
@@ -29,15 +31,28 @@ export function useAgenda(access) {
 }
 
 function createAgenda({token,id}) {
+  const storage=deviceStorage();
+  let damaged=false;
+  function readOp(key) {
+    try {
+      const raw=storage?.getItem(key);
+      if (raw===null || raw===undefined) return null;
+      const op=JSON.parse(raw);
+      if (typeof op.id==='string' && key===queuePrefix+op.id && Array.isArray(op.entries) &&
+          op.entries.length && op.entries.every(e=>typeof e?.id==='string' && e.patch && e.base)) return op;
+    } catch {}
+    damaged=true;
+    return null;
+  }
   async function rpc(operation,payload={}) {
-    const {data,error}=await db.rpc(hml?'gaby_hml_link':'gaby_link',{token,operation,payload}).abortSignal(AbortSignal.timeout(12000));
+    const {data,error}=await db.rpc(hml?'gaby_hml_link':'gaby_link',{token,operation,payload}).abortSignal(deadline(12000));
     if (error) throw error;
     return data;
   }
   async function business(operation,payload={}) {
     if(denied||!navigator.onLine) throw new Error('Conecte-se para acessar a lista de espera e metas.');
     if(operation!=='snapshot'&&pending()) throw new Error('Aguarde a sincronização da agenda.');
-    const {data,error}=await db.rpc(hml?'gaby_hml_business':'gaby_business',{token,operation,payload}).abortSignal(AbortSignal.timeout(12000));
+    const {data,error}=await db.rpc(hml?'gaby_hml_business':'gaby_business',{token,operation,payload}).abortSignal(deadline(12000));
     if(error) throw new Error(error.message||'Falha na operação.');
     return data;
   }
@@ -47,10 +62,10 @@ function createAgenda({token,id}) {
   function readSnapshot(raw) {
     try {
       const value=JSON.parse(raw);
-      return Array.isArray(value?.rows)&&Array.isArray(value?.rules)?value:null;
+      return Array.isArray(value?.rows)&&value.rows.every(r=>typeof r?.id==='string' && typeof r.day==='string' && typeof r.name==='string' && typeof r.time==='string') && Array.isArray(value.rules)&&value.rules.every(Boolean)?value:null;
     } catch {return null;}
   }
-  let snapshot = readSnapshot(localStorage.getItem(cacheKey));
+  let snapshot = readSnapshot(storage?.getItem(cacheKey));
   let listener = ()=>{};
   let status = 'Sincronização pendente';
   let ready = false;
@@ -65,11 +80,11 @@ function createAgenda({token,id}) {
   let lastRefresh = 0;
 
   function queue() {
-    return Object.keys(localStorage).filter(key=>key.startsWith(queuePrefix)).map(key=>JSON.parse(localStorage.getItem(key)||'null'))
+    return Object.keys(storage||{}).filter(key=>key.startsWith(queuePrefix)).map(readOp)
       .filter(Boolean).sort((a,b)=>a.created-b.created||a.id.localeCompare(b.id));
   }
-  const write = op => localStorage.setItem(queuePrefix+op.id,JSON.stringify(op));
-  const remove = op => localStorage.removeItem(queuePrefix+op.id);
+  const write = op => storage.setItem(queuePrefix+op.id,JSON.stringify(op));
+  const remove = op => storage.removeItem(queuePrefix+op.id);
   const pending = () => queue().length>0;
   function state() {
     const operations = queue();
@@ -80,7 +95,7 @@ function createAgenda({token,id}) {
       }
     }
     return {rows:[...rows.values()],rules:snapshot?.rules||[],role:snapshot?.role,hasCache:!!snapshot,status,ready,denied,
-      pending:operations.length>0,conflicts:operations.filter(op=>op.conflict),undo:!!undo,notice};
+      pending:operations.length>0,conflicts:operations.filter(op=>op.conflict),undo:!!undo,notice:notice||(damaged?'Há uma alteração local ilegível. Ela foi preservada neste dispositivo.':!storage?'Armazenamento bloqueado. Abra o link privado no Safari para editar.':'')};
   }
   const emit = () => listener(state());
   function schedule(ms=430) {
@@ -88,9 +103,9 @@ function createAgenda({token,id}) {
     if (running) timer=setTimeout(()=>void sync(),ms);
   }
   function enqueue(entries,import_mode=false) {
-    if(denied) return false;
+    if(denied||!storage) return false;
     try {
-      const previous = draft && JSON.parse(localStorage.getItem(queuePrefix+draft)||'null');
+      const previous = draft && readOp(queuePrefix+draft);
       const first = entries[0];
       if (!import_mode && previous && !previous.sent && !previous.conflict && previous.entries[0].id===first.id) {
         previous.entries[0].patch={...previous.entries[0].patch,...first.patch};
@@ -127,14 +142,23 @@ function createAgenda({token,id}) {
     const result=await rpc('snapshot');
     if (request!==lastRefresh) return;
     if (!running) return;
-    localStorage.setItem(accessKey,token);
+    try {
+      if(storage) {
+        storage.setItem(accessKey,token);
+        const fragment=new URLSearchParams(location.hash.slice(1));
+        if(fragment.get('acesso')?.startsWith(token)){
+          fragment.delete('acesso');
+          history.replaceState(history.state,'',location.pathname+location.search+(fragment.toString()?'#'+fragment:''));
+        }
+      }
+    } catch {}
     snapshot=result;
     ready=true;
-    localStorage.setItem(cacheKey,JSON.stringify(result));
+    try {storage?.setItem(cacheKey,JSON.stringify(result));} catch {}
   }
   function fail(error) {
-    if (error?.code==='42501') { snapshot=null;denied=true;localStorage.removeItem(cacheKey);
-      if(localStorage.getItem(accessKey)===token) localStorage.removeItem(accessKey); }
+    if (error?.code==='42501') { snapshot=null;denied=true;storage?.removeItem(cacheKey);
+      if(storage?.getItem(accessKey)===token) storage.removeItem(accessKey); }
     status=navigator.onLine?'Falha ao salvar ou sincronizar':'Sem conexão';
   }
   async function sync() {
@@ -146,7 +170,7 @@ function createAgenda({token,id}) {
       if (!ready) await refresh();
       for (const op of queue()) {
         if (op.conflict) continue;
-        const fresh=JSON.parse(localStorage.getItem(queuePrefix+op.id)||'null');
+        const fresh=readOp(queuePrefix+op.id);
         if (!fresh||fresh.conflict) continue;
         if (draft===op.id) draft=null;
         fresh.sent=true;
@@ -214,8 +238,9 @@ function createAgenda({token,id}) {
   async function logout() {
     if (!denied&&pending()) throw new Error('Aguarde a sincronização ou resolva as alterações pendentes antes de sair.');
     running=false;
-    localStorage.removeItem(cacheKey);
-    if(localStorage.getItem(accessKey)===token) localStorage.removeItem(accessKey);
+    if(new URLSearchParams(location.hash.slice(1)).has('acesso')) history.replaceState(history.state,'',location.pathname+location.search);
+    storage?.removeItem(cacheKey);
+    if(storage?.getItem(accessKey)===token) storage.removeItem(accessKey);
   }
   return {state,start,update,sync,resolve,rule,check,logout,business,history:appointment_id=>rpc('history',{appointment_id}),undo:forgetUndo,
     importRows:rows=>enqueue(rows.map(({id,day,time,name})=>({id,base:{},patch:{day,time,name}})),true)};

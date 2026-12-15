@@ -20,7 +20,7 @@ import {loadAccess,useAgenda} from './store.js';
 const route = new URLSearchParams(location.search);
 if (route.getAll('utm_source').includes('chatgpt.com')) {
   route.delete('utm_source','chatgpt.com');
-  history.replaceState(history.state,'',location.pathname+(route.size?'?'+route:'')+location.hash);
+  try {history.replaceState(history.state,'',location.pathname+(route.toString()?'?'+route:'')+location.hash);} catch {}
 }
 const panelRoute = route.has('painel') || /\/painel\/(index.html)?$/.test(location.pathname);
 const adminRoute = panelRoute || route.has('agenda') || /\/agenda\/(index.html)?$/.test(location.pathname);

@@ -7,7 +7,7 @@ for (const [path,title] of [['agendar','Rainhas Glow Up'],['painel','Painel Gaby
   writeFileSync('dist/'+path+'/index.html',html);
 }
 // Stale Pages HTML still points to these retired module URLs.
-for (const hash of ['Drklr6rq','Bm_SW5TC']) {
+for (const hash of ['Drklr6rq','Bm_SW5TC','BqhwADRB']) {
   const path='assets/index-'+hash+'.js';
   if (!shell.includes(path)) writeFileSync('dist/'+path,`
 const url=new URL(location.href);

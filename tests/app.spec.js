@@ -280,3 +280,29 @@ test('links do Pages removem a origem do ChatGPT sem perder acesso nem pedido',a
   await page.goto('/agendar/?utm_source=chatgpt.com#pedido='+order);
   await expect(page).toHaveURL('http://localhost:4178/agendar/#pedido='+order);
 });
+
+test('navegador incorporado sem armazenamento persistente ou timeout nativo mantém acesso',async({page})=>{
+  const db=database();
+  await db.register();
+  await page.addInitScript(()=>{
+    Object.defineProperty(window,'localStorage',{get(){throw new DOMException('Denied','SecurityError')}});
+    Object.defineProperty(AbortSignal,'timeout',{value:undefined});
+  });
+  await login(page,db.account);
+  await page.reload();
+  await expect(page.getByRole('navigation',{name:'Áreas da agenda'})).toBeVisible();
+});
+
+test('uma alteração ilegível fica preservada sem bloquear a agenda',async({page})=>{
+  const db=database();
+  await db.register();
+  await login(page,db.account);
+  const key=await page.evaluate(()=>{
+    const key=Object.keys(localStorage).find(k=>k.endsWith(':cache')).replace(/cache$/,'op:bad');
+    localStorage.setItem(key,'{');
+    return key;
+  });
+  await page.reload();
+  await expect(page.getByRole('navigation',{name:'Áreas da agenda'})).toBeVisible();
+  expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe('{');
+});

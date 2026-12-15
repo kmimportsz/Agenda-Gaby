@@ -1,3 +1,4 @@
+import {deadline} from '../compat.js';
 import React, { useState, useEffect, useRef } from "react";
 import { X, Clock3 } from "lucide-react";
 import { publicBackend } from "../backend-config.js";
@@ -32,7 +33,7 @@ async function dispatch(ticket) {
         headers: { "Content-Type": "text/plain" },
         body: JSON.stringify({ ticket }),
         keepalive: true,
-        signal: AbortSignal.timeout(10000),
+        signal: deadline(10000),
       });
       if (res.status < 500) return;
     } catch {}
@@ -53,7 +54,7 @@ export async function api(op, p = {}, token) {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({ op, p, token }),
-      signal: AbortSignal.timeout(30000),
+      signal: deadline(30000),
     },
   );
   const result = await response.json();
