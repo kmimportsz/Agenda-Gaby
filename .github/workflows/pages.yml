@@ -27,6 +27,35 @@ jobs:
         env:
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_KEY: ${{ vars.VITE_SUPABASE_KEY }}
+      # Build homologation separately; keep the production build intact.
+      - name: Checkout da homologação
+        if: github.event_name != 'pull_request'
+        uses: actions/checkout@v4
+        with:
+          ref: 1b4bee013ccfc14a3b98d9b352e6eaf3fdda1475
+          path: .hml-build
+          persist-credentials: false
+      - name: Testar e compilar homologação
+        if: github.event_name != 'pull_request'
+        working-directory: .hml-build
+        run: |
+          npm ci
+          npm test
+          npm run build:hml
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_KEY: ${{ vars.VITE_SUPABASE_KEY }}
+      - name: Substituir somente a homologação no artefato
+        if: github.event_name != 'pull_request'
+        run: |
+          test -f .hml-build/dist/index.html
+          test -f .hml-build/dist/painel/index.html
+          test -f .hml-build/dist/agenda/index.html
+          find dist -type f ! -path 'dist/homologacao/*' -print0 | sort -z | xargs -0 sha256sum > /tmp/gaby-production.sha
+          rm -rf dist/homologacao
+          mkdir -p dist/homologacao
+          cp -a .hml-build/dist/. dist/homologacao/
+          sha256sum -c /tmp/gaby-production.sha
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request'
         with:
