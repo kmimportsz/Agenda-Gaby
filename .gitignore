@@ -6,3 +6,9 @@ playwright-report/
 test-results/
 supabase/.temp/
 *.dump
+*.key
+*.age
+*.pgdump
+*.sql.enc
+*.pem
+backups/
