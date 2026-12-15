@@ -14,7 +14,7 @@ create schema auth;
 create table auth.users(id uuid primary key);
 create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
 SQL
-docker exec -i "$container" psql -U postgres -q -v ON_ERROR_STOP=1 < "$(find supabase/migrations -name '*_agenda.sql')"
+docker exec -i "$container" psql -U postgres -q -v ON_ERROR_STOP=1 < "$(find supabase/migrations -name '20261210001317_agenda.sql')"
 # The production Cron extension is absent in the vanilla PostgreSQL test image.
 {
   sed '/^create extension if not exists pg_cron;$/,$d' supabase/migrations/*_agenda_daily_backups.sql
@@ -29,3 +29,5 @@ docker exec -i "$container" psql -U postgres -q -v ON_ERROR_STOP=1 < supabase/mi
 docker exec -i "$container" psql -U postgres -q -v ON_ERROR_STOP=1 < supabase/migrations/*_agenda_waitlist_delete_optional_fields.sql
 docker exec -i "$container" psql -U postgres -q -v ON_ERROR_STOP=1 < tests/business.sql
 docker exec -i "$container" psql -U postgres -q -v ON_ERROR_STOP=1 < tests/waitlist-corrections.sql
+
+docker exec -i "$container" psql -U postgres -q -v ON_ERROR_STOP=1 < supabase/migrations/*_online_agenda.sql

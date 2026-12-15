@@ -3,10 +3,11 @@ import {createClient} from '@supabase/supabase-js';
 
 import {publicBackend} from './backend-config.js';
 
-const url = import.meta.env.VITE_SUPABASE_URL || publicBackend.url;
-const key = import.meta.env.VITE_SUPABASE_KEY || publicBackend.key;
+const url = import.meta.env.VITE_STAGE==='true'?location.origin:import.meta.env.VITE_SUPABASE_URL || publicBackend.url;
+const key = import.meta.env.VITE_STAGE==='true'?'isolated':import.meta.env.VITE_SUPABASE_KEY || publicBackend.key;
 const db = createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
-const accessKey = 'agenda-gaby-private-link';
+const hml = import.meta.env.VITE_STAGE==='supabase';
+const accessKey = hml?'agenda-gaby-hml-link':'agenda-gaby-private-link';
 
 export async function loadAccess() {
   const fragment=new URLSearchParams(location.hash.slice(1));
@@ -29,14 +30,14 @@ export function useAgenda(access) {
 
 function createAgenda({token,id}) {
   async function rpc(operation,payload={}) {
-    const {data,error}=await db.rpc('gaby_link',{token,operation,payload}).abortSignal(AbortSignal.timeout(12000));
+    const {data,error}=await db.rpc(hml?'gaby_hml_link':'gaby_link',{token,operation,payload}).abortSignal(AbortSignal.timeout(12000));
     if (error) throw error;
     return data;
   }
   async function business(operation,payload={}) {
     if(denied||!navigator.onLine) throw new Error('Conecte-se para acessar a lista de espera e metas.');
     if(operation!=='snapshot'&&pending()) throw new Error('Aguarde a sincronização da agenda.');
-    const {data,error}=await db.rpc('gaby_business',{token,operation,payload}).abortSignal(AbortSignal.timeout(12000));
+    const {data,error}=await db.rpc(hml?'gaby_hml_business':'gaby_business',{token,operation,payload}).abortSignal(AbortSignal.timeout(12000));
     if(error) throw new Error(error.message||'Falha na operação.');
     return data;
   }

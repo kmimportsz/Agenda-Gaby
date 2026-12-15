@@ -1,3 +1,6 @@
+import Panel from './online/Panel.jsx';
+import {Contact,Desk,useDesk} from './online/Desk.jsx';
+import Booking from "./online/Booking.jsx";import {stage} from "./online/common.jsx";
 import React,{useEffect,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import '@fontsource/inter/latin-400.css';
@@ -25,6 +28,7 @@ function PrivateLink() {
 
 function Agenda({access,closeAccess}) {
   const [state,store]=useAgenda(access);
+  const [desk,load]=useDesk(state.ready&&!state.denied&&state.role==='admin',access.token);
   const [day,setDay]=useState(today);
   const [month,setMonth]=useState(today);
   const [now,setNow]=useState(nowTime);
@@ -64,8 +68,10 @@ function Agenda({access,closeAccess}) {
     <button className="button subtle" onClick={()=>void logout()}>Sair</button>
   </section></main>;
 
+  if(location.search==='?painel'&&state.role==='admin'&&state.ready) return <Panel token={access.token}/>;
   return <main className="layout">
-    <Business store={store} rows={rows} pending={state.pending}>
+    {state.role==='admin'&&<Desk {...{desk,load,token:access.token,sync:store.sync,pending:state.pending}}/>}
+    <Business orders={desk?.orders||[]} store={store} rows={rows} pending={state.pending}>
     <div className="toolbar">
       <div className="top-actions">
         <button className="button primary" onClick={()=>show('import')}><Icon name="paste"/> Colar agenda</button>
@@ -121,7 +127,7 @@ function Agenda({access,closeAccess}) {
     {modal==='availability'&&<Modal title="Horários disponíveis" close={clear} wide><Availability day={day} rows={rows} rules={state.rules} store={store} pending={state.pending}/></Modal>}
     {modal==='reports'&&<Modal title="Fechamentos e exportações" close={clear} wide><Reports rows={rows} day={day}/></Modal>}
     {modal==='rules'&&<Modal title="Fechar agenda" close={clear}><Rules day={day} rules={state.rules} store={store}/></Modal>}
-    {modal==='details'&&<Modal title="Editar atendimento" close={clear}><Details row={selected} store={store} close={clear} select={select}/></Modal>}
+    {modal==='details'&&<Modal title="Editar atendimento" close={clear}> {selected&&selected.status!=='cancelled'&&<Contact settings={desk?.settings} row={selected} order={desk?.orders.find(o=>o.appointment===selected.id)}/>}<Details row={selected} store={store} close={clear} select={select}/></Modal>}
     {modal==='trash'&&<Modal title="Lixeira" close={clear}><p className="muted">Os registros podem ser recuperados por até 30 dias.</p>
       {state.rows.filter(row=>row.deleted_at).length===0&&<p>Nenhum atendimento na lixeira.</p>}
       {state.rows.filter(row=>row.deleted_at).map(row=><div className="review-issue" key={row.id}><span>{row.name||'(sem nome)'}<br/>{dayLabel(row.day)} · {row.time}</span><button className="button secondary" onClick={()=>store.update(row.id,{deleted_at:null})}>Recuperar</button></div>)}
@@ -150,7 +156,7 @@ function App() {
     window.addEventListener('hashchange',hashChange);
     return()=>{active=false;window.removeEventListener('hashchange',hashChange);};
   },[]);
-  return <><Header/>{access===undefined?<main className="login"><p role="status">Carregando…</p></main>:access?<Agenda key={access.id} access={access} closeAccess={()=>setAccess(null)}/>:<PrivateLink/>}</>;
+  return <>{location.search!=="?painel"&&<Header/>}{access===undefined?<main className="login"><p role="status">Carregando…</p></main>:access?<Agenda key={access.id} access={access} closeAccess={()=>setAccess(null)}/>:<PrivateLink/>}</>;
 }
-createRoot(document.getElementById('root')).render(<App/>);
-if(import.meta.env.PROD&&'serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>{});
+createRoot(document.getElementById('root')).render(location.search.includes("agendar")||stage&&!location.search&&!location.hash.includes("acesso=")?<Booking/>:<App/>);
+if(!stage&&import.meta.env.PROD&&'serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>{});

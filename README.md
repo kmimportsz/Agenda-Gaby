@@ -1,5 +1,7 @@
 # Agenda Gaby
 
+Nesta branch, consulte o [guia do Agendamento Gaby e do painel](docs/agendamento.md) e o [relatório de homologação](docs/homologacao.md). O catálogo de teste é isolado da Agenda em produção.
+
 Agenda privada de atendimentos de estética, feita para abrir no dia atual, editar diretamente e salvar automaticamente. Interface em português do Brasil, adaptada ao iPhone. [Abrir Agenda Gaby](https://kmimportsz.github.io/Agenda-Gaby/).
 
 - Agenda diária e calendário mensal com totais, pendências e conclusões.

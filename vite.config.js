@@ -11,6 +11,13 @@ export default defineConfig({
       this.emitFile({type:'asset',fileName:'sw.js',source:`
 const CACHE = ${JSON.stringify(cache)};
 const FILES = ${JSON.stringify(assets)};
+self.addEventListener('push', event => event.waitUntil(self.registration.showNotification('Agenda Gaby', {
+ body:'Há novidades na central de solicitações.', tag:'agenda-gaby-pedidos', icon:'./icon-192.png'
+})));
+self.addEventListener('notificationclick', event => {
+ event.notification.close();
+ event.waitUntil(self.clients.openWindow(new URL('?agenda',self.registration.scope).href));
+});
 self.addEventListener('install', event => event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES))));
 self.addEventListener('activate', event => event.waitUntil(caches.keys().then(names => Promise.all(names.filter(name => name.startsWith('agenda-gaby-') && name !== CACHE).map(name => caches.delete(name))))));
 self.addEventListener('fetch', event => {
