@@ -306,3 +306,32 @@ test('uma alteração ilegível fica preservada sem bloquear a agenda',async({pa
   await expect(page.getByRole('navigation',{name:'Áreas da agenda'})).toBeVisible();
   expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe('{');
 });
+
+test('resposta vazia de gravação não descarta atendimento local',async({page})=>{
+  const db=database();await db.register();await login(page,db.account);
+  await page.route('**/rpc/gaby_link',route=>{
+    const body=route.request().postDataJSON();
+    return body.operation==='write'?route.fulfill({json:[]}):route.continue();
+  });
+  await page.getByRole('button',{name:'Novo horário'}).click();
+  const row=page.locator('.appointment').filter({has:page.locator('input[placeholder="Nome do atendimento"][value=""]')});
+  await row.getByLabel('Nome do atendimento').fill('Cliente pendente');
+  await expect(page.getByText('Falha ao salvar ou sincronizar',{exact:true})).toBeVisible();
+  expect(await page.evaluate(()=>Object.keys(localStorage).some(k=>k.includes(':op:')))).toBe(true);
+  await page.unroute('**/rpc/gaby_link');
+  await expect(page.getByText('Tudo salvo ✓')).toBeVisible({timeout:15000});
+  expect((await db.rows()).some(r=>r.name==='Cliente pendente')).toBe(true);
+});
+
+test('armazenamento que falha durante o uso não derruba a agenda',async({page})=>{
+  const db=database();await db.register();await login(page,db.account);
+  await page.evaluate(()=>{
+    const original=Object.keys;
+    Object.keys=function(value){if(value===localStorage)throw new DOMException('Denied','SecurityError');return original(value);};
+    window.restoreAgendaKeys=()=>{Object.keys=original;};
+  });
+  await expect(page.getByText('Armazenamento indisponível',{exact:true})).toBeVisible({timeout:12000});
+  await expect(page.getByRole('navigation',{name:'Áreas da agenda'})).toBeVisible();
+  await page.evaluate(()=>window.restoreAgendaKeys());
+  await expect(page.getByText('Tudo salvo ✓')).toBeVisible({timeout:15000});
+});

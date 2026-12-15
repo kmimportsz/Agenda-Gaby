@@ -37,11 +37,18 @@ self.addEventListener('fetch', event => {
   }
   if (request.method !== 'GET' || new URL(request.url).origin !== location.origin) return;
   if (request.mode === 'navigate') {
-    event.respondWith(fetch(request,{cache:"no-store"}).catch(() => caches.open(CACHE).then(cache => cache.match(request,{ignoreSearch:true,ignoreVary:true}).then(hit=>hit||cache.match(new URL('index.html',self.registration.scope),{ignoreVary:true})))));
+    // Keep offline HTML and its assets in the same version; don't force activation
+    // during an active editing session. Never substitute the agenda for another route.
+    const fallback=()=>caches.open(CACHE).then(cache=>cache.match(request,{ignoreSearch:true,ignoreVary:true}));
+    event.respondWith(fetch(request,{cache:"no-store"}).then(async response=>{
+      if(response.ok) return response;
+      if(response.status===404||response.status>=500) return (await fallback().catch(()=>null))||response;
+      return response;
+    },async()=> (await fallback().catch(()=>null))||new Response('Sem conexão. Tente novamente.',{status:503,headers:{'Content-Type':'text/plain; charset=utf-8'}})));
     return;
   }
   if (FILES.some(path => new URL(path, self.registration.scope).href === request.url)) {
-    event.respondWith(caches.open(CACHE).then(cache => cache.match(request,{ignoreVary:true})).then(response => response || fetch(request)));
+    event.respondWith(caches.open(CACHE).then(cache => cache.match(request,{ignoreVary:true})).catch(()=>null).then(response => response || fetch(request)));
   }
 });
 `});

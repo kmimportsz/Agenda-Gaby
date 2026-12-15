@@ -167,9 +167,17 @@ function App() {
   return <>{!panelRoute&&<Header/>}{access===undefined?<main className="login"><p role="status">Carregando…</p></main>:access?<Agenda key={access.id} access={access} closeAccess={()=>setAccess(null)}/>:<PrivateLink/>}</>;
 }
 class Recovery extends React.Component {
-  state={failed:false};
-  static getDerivedStateFromError(){return {failed:true};}
-  render(){return this.state.failed?<main className="login"><section className="panel login-panel"><p>Não foi possível abrir esta página.</p><button className="button primary" onClick={()=>window.recoverGaby()}>Recarregar</button></section></main>:this.props.children;}
+  state={failed:false,code:'GABY-UI'};
+  static getDerivedStateFromError(error){
+    const name=['TypeError','RangeError','ReferenceError','SecurityError','QuotaExceededError','InvalidStateError'].includes(error?.name)?error.name:'Error';
+    return {failed:true,code:'GABY-UI-'+name};
+  }
+  componentDidCatch(error,info){
+    // Diagnostic only on this device; never send appointment data or private links.
+    const component=info?.componentStack?.match(/\bat\s+([A-Za-z_$][\w$]*)/)?.[1]||'Agenda';
+    this.setState({code:this.state.code+'-'+component});
+  }
+  render(){return this.state.failed?<main className="login"><section className="panel login-panel"><p>Não foi possível abrir esta página.</p><small role="status">Código: {this.state.code}</small><button className="button primary" onClick={()=>window.recoverGaby()}>Recarregar</button></section></main>:this.props.children;}
 }
 createRoot(document.getElementById('root')).render(<Recovery>{publicRoute?<Booking/>:<App/>}</Recovery>);
 if(!publicRoute&&import.meta.env.VITE_STAGE!=='true'&&import.meta.env.PROD&&'serviceWorker' in navigator) navigator.serviceWorker.register(new URL('./sw.js',document.baseURI)).catch(()=>{});

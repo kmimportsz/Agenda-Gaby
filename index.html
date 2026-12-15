@@ -19,9 +19,14 @@
       url.searchParams.set('atualizar',Date.now());
       location.replace(url.href);
     };
-    setTimeout(function(){
+    function bootRecovery(){
       var boot=document.getElementById('boot');
       if(boot)boot.innerHTML='A página demorou para abrir. <button style="padding:14px" onclick="recoverGaby()">Tentar novamente</button>';
-    },8000);
+    }
+    window.addEventListener('error',function(event){
+      if(event.target&&event.target.tagName==='SCRIPT')bootRecovery();
+    },true);
+    window.addEventListener('vite:preloadError',bootRecovery);
+    setTimeout(bootRecovery,8000);
   </script><script type="module" src="/src/main.jsx"></script></body>
 </html>

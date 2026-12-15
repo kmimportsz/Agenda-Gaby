@@ -32,14 +32,15 @@ export function useAgenda(access) {
 
 function createAgenda({token,id}) {
   const storage=deviceStorage();
-  let damaged=false;
+  let damaged=false, readBlocked=!storage, writeBlocked=false, lastQueue=[];
   function readOp(key) {
+    // A storage failure is not the same as an invalid JSON record.
+    const raw=storage?.getItem(key);
+    if (raw===null || raw===undefined) return null;
     try {
-      const raw=storage?.getItem(key);
-      if (raw===null || raw===undefined) return null;
       const op=JSON.parse(raw);
       if (typeof op.id==='string' && key===queuePrefix+op.id && Array.isArray(op.entries) &&
-          op.entries.length && op.entries.every(e=>typeof e?.id==='string' && e.patch && e.base)) return op;
+          op.entries.length && op.entries.every(e=>typeof e?.id==='string' && e.patch && typeof e.patch==='object' && e.base && typeof e.base==='object')) return op;
     } catch {}
     damaged=true;
     return null;
@@ -67,7 +68,8 @@ function createAgenda({token,id}) {
       return validSnapshot(value)?value:null;
     } catch {return null;}
   }
-  let snapshot = readSnapshot(storage?.getItem(cacheKey));
+  let snapshot=null;
+  try {snapshot=readSnapshot(storage?.getItem(cacheKey));} catch {readBlocked=true;}
   let listener = ()=>{};
   let status = 'Sincronização pendente';
   let ready = false;
@@ -82,12 +84,35 @@ function createAgenda({token,id}) {
   let lastRefresh = 0;
 
   function queue() {
-    return Object.keys(storage||{}).filter(key=>key.startsWith(queuePrefix)).map(readOp)
-      .filter(Boolean).sort((a,b)=>a.created-b.created||a.id.localeCompare(b.id));
+    if(!storage) {readBlocked=true;return lastQueue;}
+    try {
+      damaged=false;
+      const next=Object.keys(storage).filter(key=>key.startsWith(queuePrefix)).map(readOp)
+        .filter(Boolean).sort((a,b)=>a.created-b.created||a.id.localeCompare(b.id));
+      readBlocked=false;
+      lastQueue=next;
+      return next;
+    } catch {
+      readBlocked=true;
+      return lastQueue;
+    }
   }
-  const write = op => storage.setItem(queuePrefix+op.id,JSON.stringify(op));
-  const remove = op => storage.removeItem(queuePrefix+op.id);
-  const pending = () => queue().length>0;
+  function write(op) {
+    try {
+      const key=queuePrefix+op.id, value=JSON.stringify(op);
+      storage.setItem(key,value);
+      if(storage.getItem(key)!==value) throw Error('Gravação local não confirmada.');
+      writeBlocked=false;
+    } catch(error) {writeBlocked=true;throw error;}
+  }
+  function remove(op) {
+    try {
+      const key=queuePrefix+op.id;
+      storage.removeItem(key);
+      if(storage.getItem(key)!==null) throw Error('Remoção local não confirmada.');
+    } catch(error) {writeBlocked=true;throw error;}
+  }
+  const pending = () => {const ops=queue();return ops.length>0||damaged||readBlocked;};
   function state() {
     const operations = queue();
     const rows = new Map((snapshot?.rows||[]).map(row=>[row.id,row]));
@@ -100,8 +125,9 @@ function createAgenda({token,id}) {
         else damaged=true;
       }
     }
-    return {rows:[...rows.values()],rules:snapshot?.rules||[],role:snapshot?.role,hasCache:!!snapshot,status,ready,denied,
-      pending:operations.length>0,conflicts:operations.filter(op=>op.conflict),undo:!!undo,notice:notice||(damaged?'Há uma alteração local ilegível. Ela foi preservada neste dispositivo.':!storage?'Armazenamento bloqueado. Abra o link privado no Safari para editar.':'')};
+    const blocked=readBlocked||writeBlocked;
+    return {rows:[...rows.values()],rules:snapshot?.rules||[],role:snapshot?.role,hasCache:!!snapshot,status:blocked?'Armazenamento indisponível':damaged?'Há alterações locais para revisar':status,ready,denied,
+      pending:operations.length>0||damaged||blocked,conflicts:operations.filter(op=>op.conflict),undo:!!undo,notice:blocked?'Armazenamento indisponível. A agenda continua aberta; confira a sincronização antes de sair.':damaged?'Há uma alteração local ilegível. Ela foi preservada neste dispositivo.':notice};
   }
   const emit = () => listener(state());
   function schedule(ms=430) {
@@ -110,6 +136,8 @@ function createAgenda({token,id}) {
   }
   function enqueue(entries,import_mode=false) {
     if(denied||!storage) return false;
+    queue();
+    if(readBlocked) {emit();return false;}
     try {
       const previous = draft && readOp(queuePrefix+draft);
       const first = entries[0];
@@ -152,30 +180,45 @@ function createAgenda({token,id}) {
     try {
       if(storage) {
         storage.setItem(accessKey,token);
+        if(storage.getItem(accessKey)!==token) throw Error('Acesso local não confirmado.');
         const fragment=new URLSearchParams(location.hash.slice(1));
         if(fragment.get('acesso')?.startsWith(token)){
           fragment.delete('acesso');
           history.replaceState(history.state,'',location.pathname+location.search+(fragment.toString()?'#'+fragment:''));
         }
       }
-    } catch {}
+    } catch {writeBlocked=true;}
     snapshot=result;
     ready=true;
-    try {storage?.setItem(cacheKey,JSON.stringify(result));} catch {}
+    try {
+      if(storage) {
+        const raw=JSON.stringify(result);
+        storage.setItem(cacheKey,raw);
+        if(storage.getItem(cacheKey)!==raw) throw Error('Cache local não confirmado.');
+        writeBlocked=false;
+      }
+    } catch {writeBlocked=true;}
   }
   function fail(error) {
-    if (error?.code==='42501') { snapshot=null;denied=true;storage?.removeItem(cacheKey);
-      if(storage?.getItem(accessKey)===token) storage.removeItem(accessKey); }
+    if (error?.code==='42501') {
+      snapshot=null;denied=true;
+      try {
+        storage?.removeItem(cacheKey);
+        if(storage?.getItem(accessKey)===token) storage.removeItem(accessKey);
+      } catch {writeBlocked=true;}
+    }
     status=navigator.onLine?'Falha ao salvar ou sincronizar':'Sem conexão';
   }
   async function sync() {
     if (busy||!running||denied) return;
     if (!navigator.onLine) {status='Sem conexão';emit();return;}
     busy=true;
-    if (pending()) {status='Salvando…';emit();}
     try {
+      if (pending()) {status='Salvando…';emit();}
       if (!ready) await refresh();
-      for (const op of queue()) {
+      const operations=queue();
+      if(readBlocked) {await refresh();return;}
+      for (const op of operations) {
         if (op.conflict) continue;
         const fresh=readOp(queuePrefix+op.id);
         if (!fresh||fresh.conflict) continue;
@@ -183,7 +226,13 @@ function createAgenda({token,id}) {
         fresh.sent=true;
         write(fresh);
         const result=await rpc('write',{request_id:fresh.id,entries:fresh.entries,import_mode:fresh.import_mode});
+        // Only discard a local operation after an explicit, complete acknowledgement.
+        if(!Array.isArray(result)||result.length!==fresh.entries.length||
+          result.some(item=>!item||typeof item.id!=='string'||!['saved','conflict',...(fresh.import_mode?['duplicate']:[])].includes(item.state)))
+          throw Error('Confirmação incompleta do banco. Alteração preservada.');
         const byId=new Map(result.map(item=>[item.id,item]));
+        if(byId.size!==fresh.entries.length||fresh.entries.some(entry=>!byId.has(entry.id)))
+          throw Error('Confirmação incompleta do banco. Alteração preservada.');
         const conflicts=fresh.entries.filter(entry=>byId.get(entry.id)?.state==='conflict');
         await refresh();
         if (conflicts.length) {
@@ -228,8 +277,10 @@ function createAgenda({token,id}) {
     const saved=snapshot?.rows.find(row=>row.id===id);
     if (keep && !update(id,entry.patch,saved||{})) return;
     const remaining=op.entries.filter(item=>item.id!==id);
-    if (remaining.length) write({...op,entries:remaining});
-    else remove(op);
+    try {
+      if (remaining.length) write({...op,entries:remaining});
+      else remove(op);
+    } catch {status='Falha ao salvar no dispositivo';emit();return;}
     emit();
     schedule();
   }
