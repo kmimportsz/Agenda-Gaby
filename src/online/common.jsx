@@ -91,7 +91,7 @@ export function Photo({ id, index, hero = false }) {
   return (
     <span aria-hidden="true" className={"photo " + (hero ? "cover" : "")}>
       {img || hero ? (
-        <img src={img || "./capa.webp"} alt="" />
+        <img src={img || "./capa.webp"} alt="" loading={hero ? "eager" : "lazy"} decoding="async" fetchPriority={hero ? "high" : "auto"} />
       ) : (
         <span
           style={{
